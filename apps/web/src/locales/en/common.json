@@ -1,0 +1,52 @@
+{
+  "demoNotice": "Preview site: sample content only. Nothing is for sale yet.",
+  "nav": {
+    "fine": "Fine jewellery",
+    "fashion": "Fashion jewellery",
+    "custom": "Custom design",
+    "wholesale": "Wholesale",
+    "openMenu": "Open menu"
+  },
+  "header": {
+    "language": "Language",
+    "themeToLight": "Switch to light mode",
+    "themeToDark": "Switch to dark mode"
+  },
+  "hero": {
+    "eyebrow": "Coming soon",
+    "title": "Jewellery from Guangdong's finest workshops",
+    "subtitle": "Fine and fashion pieces, ready to wear or made to your design, for shoppers and businesses in Australia and China.",
+    "primaryAction": "Explore the ranges",
+    "secondaryAction": "Custom design"
+  },
+  "ranges": {
+    "title": "Shop by range",
+    "fine": {
+      "title": "Fine jewellery",
+      "body": "Karat gold, platinum, diamonds and natural gemstones."
+    },
+    "fashion": {
+      "title": "Fashion jewellery",
+      "body": "Sterling silver and gold-plated pieces at everyday prices."
+    },
+    "custom": {
+      "title": "Custom design",
+      "body": "Share your idea or change one of ours, and we bring it to life."
+    },
+    "wholesale": {
+      "title": "Wholesale",
+      "body": "Bulk and own-brand orders for shops and online sellers."
+    },
+    "comingSoon": "Coming soon"
+  },
+  "footer": {
+    "rights": "© {{year}} {{brand}}. All rights reserved.",
+    "privacy": "Privacy",
+    "terms": "Terms"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you are looking for does not exist.",
+    "home": "Back to home"
+  }
+}

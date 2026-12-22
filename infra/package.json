@@ -1,0 +1,28 @@
+{
+  "name": "@homie/infra",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AWS CDK app for homie-store",
+  "scripts": {
+    "cdk": "cdk",
+    "synth": "cdk synth -c env=dev --quiet",
+    "diff:dev": "cdk diff -c env=dev \"HomieStore-dev-*\"",
+    "deploy:dev": "cdk deploy -c env=dev \"HomieStore-dev-*\"",
+    "deploy:prod": "cdk deploy -c env=prod \"HomieStore-prod-*\"",
+    "deploy:github-oidc": "cdk deploy -c env=dev HomieStore-GithubOidc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@homie/config": "workspace:*",
+    "@types/node": "^22.20.8",
+    "aws-cdk": "^2.1151.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

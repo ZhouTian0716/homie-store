@@ -1,6 +1,6 @@
 # Tech Stack & Architecture — Stage 1
 
-> Status: **DRAFT — Stage 0 (planning)**. Goes with [Business-Plan.md](../Business/Business-Plan.md).
+> Status: **Stage 1 started.** Round 1 (monorepo, CI, web shell, CDK web hosting) is built and deployed to `dev`; see §8. Goes with [Business-Plan.md](../Business/Business-Plan.md).
 > Last updated: 2026-12-22 (MVP on free AWS addresses; AU + CN; requests; private suppliers; configurable business details; search, facets, pricing modes, sign-in to submit)
 
 ---
@@ -10,8 +10,8 @@
 | Layer | Choice | Notes |
 | --- | --- | --- |
 | Language | **TypeScript** everywhere | One language across web, API, infra and shared types |
-| Package manager | **pnpm** (workspaces) | One monorepo |
-| Frontend | **React 18 + Vite + MUI** | SPA; React Router, TanStack Query |
+| Package manager | **pnpm 12** (workspaces), run through Corepack | One monorepo. pnpm's supply-chain defaults stay on: new releases wait a day, and install scripts run only for packages listed in `allowBuilds` |
+| Frontend | **React 18.3 + Vite 8 + MUI 9** | SPA; React Router 7 (v8 needs React 19); TanStack Query when the API arrives; light/dark mode via MUI colour schemes |
 | Internationalisation | **react-i18next** + built-in `Intl` APIs + MUI locale packs | en-AU, zh-CN (en-US ready, market off) |
 | Auth | **AWS Cognito** | User pool, `admin` group; Amplify Auth (v6, modular) on the client |
 | API | **Node.js + Express** on **AWS Lambda** | Behind API Gateway (HTTP API) with a Cognito JWT authorizer |
@@ -25,8 +25,8 @@
 | CI/CD | **GitHub Actions** + AWS OIDC | No long-lived AWS keys in GitHub |
 | Validation | **Zod** | Schemas shared between web and API |
 | Testing | **Vitest**; Supertest for the API; Playwright (later) | |
-| Lint/format | ESLint + Prettier | |
-| Runtime | **Node.js 22.x** (Lambda `nodejs22.x`) | Move to the next LTS when Lambda supports it |
+| Lint/format | ESLint 10 (flat config) + typescript-eslint + Prettier | TypeScript is pinned to **6.0.x**: typescript-eslint does not support TS 7 yet |
+| Runtime | **Node.js 22.x** (Lambda `nodejs22.x`; `.nvmrc` locally and in CI) | Move to the next LTS when Lambda supports it |
 | Region | **ap-southeast-2** (Sydney) | ACM certs for CloudFront in `us-east-1` |
 
 ---
@@ -37,12 +37,12 @@
 homie-store/
 ├── apps/
 │   ├── web/                 # React 18 + Vite + MUI (storefront + /admin)
-│   │   └── src/locales/     # en-AU/, en-US/, zh-CN/ translation JSON files
+│   │   └── src/locales/     # en/ (all English), zh-CN/; add en-AU/ or en-US/ only where wording differs
 │   ├── api/                 # Express app (runs locally AND on Lambda)
 │   └── landing/             # (Stage 5) Next.js marketing site, uses the same API
 ├── packages/
 │   ├── shared/              # Zod schemas, TS types, market & locale constants
-│   └── config/              # Shared tsconfig / eslint / prettier presets
+│   └── config/              # Shared tsconfig presets (ESLint and Prettier config live at the repo root)
 ├── infra/                   # AWS CDK app (stacks per concern)
 ├── docs/                    # Planning markdown (ADRs, data model, wireframes)
 ├── .github/workflows/       # CI + deploy
@@ -404,3 +404,29 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 - [ ] `docs/i18n-guide.md`: locale list, URL rules, translation file layout, fallback rules
 - [ ] `docs/wireframes.md`: key screens (home, category, product, cart, quote request, sign-in, market switcher, admin product editor, admin quote inbox)
 - [ ] `docs/stage-1-backlog.md`: tasks ordered into milestones
+
+---
+
+## 8. Build log
+
+### Round 1 (2026-12-23): monorepo, CI and web hosting, no business features
+
+**Built**
+
+- pnpm monorepo as in §2: `apps/web`, `packages/shared` (locale list and helpers), `packages/config` (tsconfig presets), `infra`. `apps/api` and `docs/` come later.
+- **Web shell** (`apps/web`): React 18 + Vite + MUI, URL language prefix (`/en-au`, `/zh-cn`; `/` picks the saved or browser language), react-i18next with typed keys, MUI component locale packs, light/dark toggle (follows the device until clicked, then remembered), demo notice, placeholder home page. Brand name and demo mode in `src/config/brand.ts`. System fonts only (no Google Fonts).
+- **CDK** (`infra`): `HomieStore-<env>-Web` stack with a reusable `StoreSite` construct: private S3 bucket (encrypted, SSL only, public access blocked), CloudFront with Origin Access Control on the free `*.cloudfront.net` address, HTTPS redirect, HTTP/2 and 3, all edge locations (Australia is not in the cheaper price classes), SPA fallback (403/404 → `/index.html`), security headers (HSTS, nosniff, frame deny, referrer policy). Hashed `assets/*` are cached for a year; `index.html` is `no-cache` and the CDN cache is cleared on each deploy. Dev buckets are deleted with the stack; prod buckets are kept.
+- `HomieStore-GithubOidc` stack (not deployed yet): GitHub OIDC provider and a deploy role that can only assume the CDK bootstrap roles, limited to the `dev` and `prod` GitHub Environments.
+- **CI** (`.github/workflows/ci.yml`): on pull requests and `main`: format check, lint, typecheck, tests, translation key check, web build, `cdk synth`. On `main`, deploys `dev` once the `AWS_DEPLOY_ROLE_ARN` repository variable is set. `deploy-prod.yml` is manual.
+- Tests: locale helpers, routing and language switching (jsdom), and CDK assertions (private bucket, OAC, SPA fallback, retention).
+
+**Deployed:** `dev` → https://d368pbbt06kv8d.cloudfront.net
+
+**Decisions and deviations**
+
+- Source maps are off in production builds for now (they would be publicly downloadable). Revisit with error monitoring.
+- No Content-Security-Policy header yet: add it once the API and Cognito addresses are known.
+- The ESLint rule that flags plain text in JSX (§3.6) is not added yet; the translation key check is.
+
+**To turn on CI deploys** (once): deploy `pnpm --filter @homie/infra deploy:github-oidc`, create GitHub Environments `dev` and `prod` (add required reviewers to `prod`), and save the `DeployRoleArn` output as the repository variable `AWS_DEPLOY_ROLE_ARN`.
+

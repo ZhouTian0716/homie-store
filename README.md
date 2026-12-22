@@ -1,1 +1,178 @@
-init
+# homie-store
+
+Online store platform for a jewellery sourcing and trading business (Australia and China). This README is for developers working on the repository.
+
+- What we are building and why: [Business plan](Business/Business-Plan.md)
+- Architecture and decisions: [Tech stack](Tech/Tech-Stack.md)
+- What has been done so far: [Progress notes](Progress-Notes/)
+
+**Current stage:** Stage 1, round 1. The repository, CI, the web app shell and the CDK hosting are in place. There is no API, database or login yet.
+
+| Environment | URL                                     | Deployed by                                             |
+| ----------- | --------------------------------------- | ------------------------------------------------------- |
+| `dev`       | <https://d368pbbt06kv8d.cloudfront.net> | `pnpm deploy:dev` locally, or CI on `main` once enabled |
+| `prod`      | Not deployed yet                        | Manual GitHub workflow                                  |
+
+---
+
+## 1. Prerequisites
+
+| Tool        | Version                                     | Notes                                                                                        |
+| ----------- | ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Node.js     | 22 (from `.nvmrc`)                          | `nvm use` in the repo root. Vite 8 and Vitest 5 do not run on Node 18.                       |
+| pnpm        | Pinned in `package.json` (`packageManager`) | Installed by Corepack. Don't install pnpm globally.                                          |
+| AWS CLI v2  | Any recent                                  | Only for deploys. Credentials for the target account, region `ap-southeast-2`.               |
+| AWS CDK CLI | —                                           | Not needed globally: the repo uses its own copy (`pnpm --filter @homie/infra exec cdk ...`). |
+
+## 2. First-time setup
+
+```sh
+nvm use               # Node 22
+corepack enable       # lets Corepack provide the pinned pnpm
+pnpm install
+pnpm dev              # http://localhost:5173
+```
+
+If `pnpm` says the project is configured for yarn, a parent folder's `package.json` pins yarn. Run pnpm as `corepack pnpm <command>` instead.
+
+## 3. Repository layout
+
+```
+apps/
+  web/                React 18 + Vite + MUI storefront (SPA)
+    src/app/          Routing, language layout, locale preference
+    src/components/   Header, footer, language switcher, theme toggle, demo notice
+    src/pages/        Pages (home, not found)
+    src/locales/      Translation files: en/, zh-CN/
+    src/theme/        MUI theme (light/dark colour schemes, fonts, MUI locale packs)
+    src/config/       Brand name and demo mode
+    scripts/          check-locales.mjs
+packages/
+  shared/             Code shared by web, API and infra (locale list and helpers for now)
+  config/             Shared tsconfig presets (base, react, node)
+infra/                AWS CDK app
+  bin/app.ts          Entry point: picks the environment from `-c env=dev|prod`
+  lib/web-stack.ts    Storefront websites
+  lib/constructs/     StoreSite: S3 + CloudFront + deployment for one storefront
+  lib/github-oidc-stack.ts  GitHub Actions deploy role (no stored AWS keys)
+  test/               CDK assertion tests
+.github/workflows/    ci.yml (checks + dev deploy), deploy-prod.yml (manual)
+Business/ Tech/       Planning documents (edited by hand; Prettier ignores them)
+Progress-Notes/       One note per round of work
+```
+
+Packages are named `@homie/<name>`. Workspace packages export TypeScript source directly (no build step); Vite, Vitest and tsx compile it.
+
+## 4. Everyday commands
+
+Run from the repo root.
+
+| Command                             | What it does                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `pnpm dev`                          | Web app with hot reload at <http://localhost:5173>                                   |
+| `pnpm lint`                         | ESLint over the whole repo                                                           |
+| `pnpm typecheck`                    | `tsc --noEmit` in every package                                                      |
+| `pnpm test`                         | Vitest in every package                                                              |
+| `pnpm check:locales`                | Fails if a language is missing (or has extra) translation keys compared with English |
+| `pnpm format` / `pnpm format:check` | Prettier write / check                                                               |
+| `pnpm build`                        | Build every package that has a build (currently the web app → `apps/web/dist`)       |
+| `pnpm synth`                        | Build the web app, then synthesise the CDK app for `dev`                             |
+| `pnpm deploy:dev`                   | Build the web app and deploy the `dev` website                                       |
+
+Run one package's script with a filter, for example `pnpm --filter @homie/web test`.
+
+**Before pushing**, run what CI runs:
+
+```sh
+pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:locales && pnpm synth
+```
+
+## 5. Working on the web app
+
+### Languages and translations
+
+- The URL starts with the language: `/en-au/...` or `/zh-cn/...`. Visiting `/` redirects to the saved choice or the browser language. A path without a language (e.g. `/rings`) is redirected to `/<language>/rings`.
+- The language list lives in [packages/shared/src/locales.ts](packages/shared/src/locales.ts). `enabled: false` keeps a language ready but hidden (e.g. `en-US`).
+- UI text lives in `apps/web/src/locales/<lang>/common.json`. `en/` holds all English, and `en-AU`/`en-US` fall back to it. Add a regional folder only where wording differs.
+- Keys are type-checked: `t('hero.title')` fails to compile if the key isn't in the English file.
+- **Adding text:** add the key to `en/common.json` **and** `zh-CN/common.json`, then run `pnpm check:locales`.
+- **No hard-coded text in components.** All visible text goes through `t()`.
+- **Adding a language:** add it to `LOCALES`, add a translation folder and register it in [apps/web/src/i18n.ts](apps/web/src/i18n.ts). If MUI has a locale pack for it, map it in [apps/web/src/theme/theme.ts](apps/web/src/theme/theme.ts).
+
+### Theme
+
+- Light and dark colour schemes are defined in [apps/web/src/theme/theme.ts](apps/web/src/theme/theme.ts) and switched with MUI CSS variables. The toggle follows the device until clicked; MUI remembers the choice in `localStorage`.
+- In `sx` callbacks, read colours from `(theme.vars ?? theme).palette` so they follow the active scheme.
+- System fonts only. Don't add Google Fonts or other external CDNs: they are blocked in mainland China.
+
+### Brand
+
+The brand name, wordmark and the demo notice switch are in [apps/web/src/config/brand.ts](apps/web/src/config/brand.ts). Don't hard-code the brand anywhere else.
+
+## 6. Infrastructure (AWS CDK)
+
+- Region `ap-southeast-2`. Environment is chosen with `-c env=dev|prod`, and stacks are named `HomieStore-<env>-<Name>`.
+- **`HomieStore-<env>-Web`** uses `StoreSite`:
+  - A private S3 bucket that only CloudFront can read (Origin Access Control).
+  - The free `*.cloudfront.net` address, HTTPS only, all edge locations.
+  - Single-page-app fallback: 403/404 → `/index.html`.
+  - Security headers.
+  - `assets/*` is cached for a year; `index.html` is `no-cache`, and the CDN cache is cleared on every deploy.
+  - `dev` buckets are deleted with the stack; `prod` buckets are kept.
+- **`HomieStore-GithubOidc`** is account-wide and deployed once by hand (see §7).
+- The web app must be built before synth or deploy. CDK stops with a clear error if `apps/web/dist` is missing. The root `pnpm synth` and `pnpm deploy:dev` scripts build it first.
+- The account must be CDK-bootstrapped once per region (already done for the current account): `pnpm --filter @homie/infra exec cdk bootstrap aws://<account-id>/ap-southeast-2`.
+
+| Task                                                  | Command                                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------------- |
+| See what a deploy would change                        | `pnpm --filter @homie/web build && pnpm --filter @homie/infra diff:dev`     |
+| Deploy `dev`                                          | `pnpm deploy:dev`                                                           |
+| Deploy `prod` from a laptop (avoid; use the workflow) | `pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:prod`  |
+| Remove the `dev` website (deletes its bucket)         | `pnpm --filter @homie/infra exec cdk destroy -c env=dev HomieStore-dev-Web` |
+
+The site URL is printed as the `SiteUrl` stack output after each deploy.
+
+## 7. CI/CD (GitHub Actions)
+
+- **[ci.yml](.github/workflows/ci.yml)** runs on every pull request and on `main`: install → format check → lint → typecheck → tests → translation check → web build + CDK synth.
+- **Deploy to `dev`** is a job in the same workflow. It runs on `main` only after the checks pass, and only when the `AWS_DEPLOY_ROLE_ARN` repository variable is set. It is skipped until then.
+- **[deploy-prod.yml](.github/workflows/deploy-prod.yml)** is started by hand from the Actions tab.
+- CI uses GitHub OIDC, so no AWS keys are stored in GitHub. The deploy role can only assume the CDK bootstrap roles.
+
+**Enabling deploys from CI (one-off):**
+
+1. `pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:github-oidc`
+2. In GitHub, go to Settings → Environments and create `dev` and `prod`. Add required reviewers to `prod`.
+3. Go to Settings → Secrets and variables → Actions → Variables and add `AWS_DEPLOY_ROLE_ARN` with the `DeployRoleArn` output from step 1.
+
+## 8. Dependencies
+
+- Add a dependency to one package: `pnpm --filter @homie/web add <pkg>` (use `-D` for dev tools). Add root-level tooling with `pnpm add -Dw <pkg>`.
+- Use `workspace:*` for internal packages.
+- **pnpm's supply-chain protections stay on:**
+  - Packages published in the last day are not installed. If an install fails for this reason, use a slightly older version range rather than adding exclusions.
+  - Install scripts run only for packages listed under `allowBuilds` in [pnpm-workspace.yaml](pnpm-workspace.yaml). Add to that list only after checking what the script does.
+- **Pinned on purpose:**
+  - React 18: the stack decision.
+  - React Router 7: version 8 needs React 19.
+  - TypeScript `~6.0`: typescript-eslint doesn't support TypeScript 7 yet.
+- Commit `pnpm-lock.yaml`. CI installs with `--frozen-lockfile`.
+
+## 9. Conventions
+
+- TypeScript everywhere, strict mode. Shared compiler settings come from `packages/config`.
+- Formatting: Prettier (single quotes, 100 columns), enforced in CI. Editor basics are in `.editorconfig`.
+- No secrets in the repo. `.env*` files are ignored; document settings in `.env.example` when the API arrives.
+- Planning docs in `Business/` and `Tech/` are edited by hand. Record decisions there, and add a note to `Progress-Notes/` after each round of work.
+
+## 10. Troubleshooting
+
+| Problem                                               | Fix                                                                                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Unsupported engine` or Vite/Vitest syntax errors     | You are on Node 18. Run `nvm use`.                                                                                                               |
+| "This project is configured to use yarn"              | A parent folder pins yarn. Use `corepack pnpm <command>`.                                                                                        |
+| `No web build found at .../apps/web/dist`             | Build first: `pnpm --filter @homie/web build` (or use `pnpm synth` / `pnpm deploy:dev`).                                                         |
+| Install fails because a package is "too new"          | pnpm's one-day release wait. Allow a slightly older version in the range (see §8).                                                               |
+| `ERR_PNPM_IGNORED_BUILDS`                             | A new dependency wants to run an install script. Review it, then add it to `allowBuilds` if needed.                                              |
+| Deploy fails with an "assume role" or bootstrap error | Check AWS credentials and region (`aws sts get-caller-identity`) and that the account is bootstrapped.                                           |
+| The site still shows the old version after a deploy   | `index.html` isn't cached and each deploy clears the CDN cache, so hard-refresh the page. If it persists, check the stack deployed successfully. |

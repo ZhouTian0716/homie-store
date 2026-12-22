@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+**/dist
+**/cdk.out
+**/coverage
+# Planning docs are edited by hand
+Business/
+Tech/

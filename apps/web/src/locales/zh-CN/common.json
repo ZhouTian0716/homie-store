@@ -1,0 +1,52 @@
+{
+  "demoNotice": "预览网站：仅为示例内容，暂不销售任何商品。",
+  "nav": {
+    "fine": "高级珠宝",
+    "fashion": "时尚饰品",
+    "custom": "定制设计",
+    "wholesale": "批发合作",
+    "openMenu": "打开菜单"
+  },
+  "header": {
+    "language": "语言",
+    "themeToLight": "切换到浅色模式",
+    "themeToDark": "切换到深色模式"
+  },
+  "hero": {
+    "eyebrow": "即将上线",
+    "title": "源自广东顶尖工坊的珠宝",
+    "subtitle": "高级珠宝与时尚饰品，现货或按您的设计定制，服务澳大利亚和中国的顾客与企业。",
+    "primaryAction": "浏览系列",
+    "secondaryAction": "定制设计"
+  },
+  "ranges": {
+    "title": "按系列选购",
+    "fine": {
+      "title": "高级珠宝",
+      "body": "K金、铂金、钻石与天然彩色宝石。"
+    },
+    "fashion": {
+      "title": "时尚饰品",
+      "body": "925银与镀金饰品，日常佩戴，价格亲民。"
+    },
+    "custom": {
+      "title": "定制设计",
+      "body": "分享您的创意，或在我们的款式上修改，我们为您打造。"
+    },
+    "wholesale": {
+      "title": "批发合作",
+      "body": "为门店和网店提供批量及贴牌定制订单。"
+    },
+    "comingSoon": "即将推出"
+  },
+  "footer": {
+    "rights": "© {{year}} {{brand}} 版权所有。",
+    "privacy": "隐私政策",
+    "terms": "条款"
+  },
+  "notFound": {
+    "title": "页面不存在",
+    "body": "您访问的页面不存在。",
+    "home": "返回首页"
+  }
+}

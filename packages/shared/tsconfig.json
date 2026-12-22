@@ -1,0 +1,7 @@
+{
+  "extends": "@homie/config/tsconfig.base.json",
+  "compilerOptions": {
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src"]
+}
