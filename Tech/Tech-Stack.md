@@ -1,7 +1,7 @@
 # Tech Stack & Architecture — Stage 1
 
 > Status: **DRAFT — Stage 0 (planning)**. Goes with [Business-Plan.md](../Business/Business-Plan.md).
-> Last updated: 2026-12-22
+> Last updated: 2026-12-22 (MVP on free AWS addresses; AU + CN; requests; private suppliers; configurable business details; search, facets, pricing modes, sign-in to submit)
 
 ---
 
@@ -12,16 +12,16 @@
 | Language | **TypeScript** everywhere | One language across web, API, infra and shared types |
 | Package manager | **pnpm** (workspaces) | One monorepo |
 | Frontend | **React 18 + Vite + MUI** | SPA; React Router, TanStack Query |
-| Internationalisation | **react-i18next** + built-in `Intl` APIs + MUI locale packs | en-AU, en-US, zh-CN |
+| Internationalisation | **react-i18next** + built-in `Intl` APIs + MUI locale packs | en-AU, zh-CN (en-US ready, market off) |
 | Auth | **AWS Cognito** | User pool, `admin` group; Amplify Auth (v6, modular) on the client |
 | API | **Node.js + Express** on **AWS Lambda** | Behind API Gateway (HTTP API) with a Cognito JWT authorizer |
 | Database | **DynamoDB** | Single-table design, on-demand billing |
 | Media | **S3 + CloudFront** | Presigned uploads from the admin UI |
 | Web hosting | **S3 + CloudFront** | One distribution per storefront subdomain |
-| DNS / TLS | **Route 53 + ACM** | `homie-store.com.au` hosted zone (domain TBD) |
+| DNS / TLS | **Route 53 + ACM** (after the MVP review) | MVP uses the free AWS addresses (`*.cloudfront.net`, `*.execute-api...amazonaws.com`) with AWS's own TLS. Custom domain added later by config (Business Plan Q15) |
 | Infrastructure as code | **AWS CDK v2** (TypeScript) | All resources in this repo |
 | Events (for later stages) | **EventBridge** custom bus | Lets payments/comms/delivery plug in later |
-| Payments (Stage 2, designed now) | **Stripe** (AU/US), **WeChat Pay + Alipay** (CN) | Behind one `PaymentProvider` interface |
+| Payments (Stage 2, designed now) | **Stripe** (AU; US later), **WeChat Pay + Alipay** (CN) | Behind one `PaymentProvider` interface |
 | CI/CD | **GitHub Actions** + AWS OIDC | No long-lived AWS keys in GitHub |
 | Validation | **Zod** | Schemas shared between web and API |
 | Testing | **Vitest**; Supertest for the API; Playwright (later) | |
@@ -58,7 +58,7 @@ Why a monorepo: API and web share one copy of the types and validation, CDK can 
 ## 3. Architecture
 
 ```
-       jewellery.homie-store.com.au        api.homie-store.com.au       media.homie-store.com.au
+   jewellery.<domain> (MVP: d…cloudfront.net)   api.<domain> (MVP: …execute-api)   media.<domain> (MVP: d…cloudfront.net)
                      │                              │                          │
               CloudFront (web)              API Gateway (HTTP API)      CloudFront (media)
                      │                     + Cognito JWT authorizer            │
@@ -69,7 +69,7 @@ Why a monorepo: API and web share one copy of the types and validation, CDK can 
                                           (one table)                          emails, delivery)
                      Cognito User Pool ◄── web sign-in (Amplify Auth)
 
-   Stage 2: Stripe / WeChat Pay / Alipay ──webhooks──► api.homie-store.com.au/v1/webhooks/:provider
+   Stage 2: Stripe / WeChat Pay / Alipay ──webhooks──► api.<domain>/v1/webhooks/:provider
 ```
 
 ### 3.1 Storefronts and markets: the two "context" dimensions
@@ -78,7 +78,7 @@ Every request is handled in the context of a **store** (what is sold) and a **ma
 
 | Dimension | Examples | Comes from | Controls |
 | --- | --- | --- | --- |
-| **Store** | `jewellery`, later `pets` | Subdomain (`jewellery.homie-store.com.au`) | Categories, products, branding/theme |
+| **Store** | `jewellery`, later `pets` | Subdomain once a real domain exists (`jewellery.<domain>`). On the free AWS address (MVP) each `StoreSite` build carries its store ID in its runtime config | Categories, products, branding/theme, buying options, business details |
 | **Market** | `AU`, `US`, `CN` | URL path prefix (`/en-au/...`, see §3.6) | Currency, prices, availability, tax display, payment providers |
 | **Locale** | `en-AU`, `en-US`, `zh-CN` | URL path prefix | UI text, product translations, number/date formats |
 
@@ -86,7 +86,20 @@ The web app sends these on each API call as headers: `X-Store-Id`, `X-Market`, `
 
 #### Category-agnostic design
 
-- A **Store** record holds the storefront's name, subdomain, theme/branding config and enabled markets.
+- A **Store** record holds the storefront's name, subdomain, theme/branding config, enabled markets, **buying options** and **business details**:
+
+  ```jsonc
+  "buyingOptions": {                  // per market, each switchable (Business Plan Q12, Q18, Q22)
+    "AU": { "cart": true, "quote": true,  "customDesign": true },
+    "CN": { "cart": true, "quote": true,  "customDesign": true }   // all on for the MVP; any can be turned off per market
+  },
+  "business": {                       // all optional; footer/legal pages show "to be confirmed" when empty (Q17, Q19)
+    "legalName": null, "tradingName": "homie-store", "owners": [],
+    "registration": null,             // e.g. { "type": "ABN" | "USCC" | "HK-BR", "number": "..." }: any country
+    "taxId": null, "address": null, "email": null
+  },
+  "demoMode": true                    // shows the "Demo: sample products" notice
+  ```
 - **Category attributes:** each category lists the attributes its products use (e.g. Rings: `metal`, `gemstone`, `ringSize`; later pets Food: `species`, `weightKg`). Products store values in a flexible `attributes` map that the API validates against the category. Attribute labels and option values are translatable.
 - **One API and one table for all stores.** A new storefront needs data plus one CDK `StoreSite` construct instance.
 
@@ -96,11 +109,18 @@ The web app sends these on each API call as headers: `X-Store-Id`, `X-Market`, `
 // example shape
 {
   marketId: "CN",
-  enabled: false,
+  enabled: true,                    // MVP: AU and CN on, US off (Business Plan Q20)
   currency: "CNY",
   locales: ["zh-CN"], defaultLocale: "zh-CN",
   taxDisplay: "inclusive",          // AU: inclusive (GST), US: exclusive
   paymentProviders: ["wechatpay", "alipay"],   // AU/US: ["stripe"]
+  pricing: {                        // Business Plan Q11: both modes
+    mode: "converted",              // "manual" | "converted"
+    baseCurrency: "AUD",            // products' base price currency
+    rate: 4.62,                     // admin-set (1 AUD = 4.62 CNY); stored as a decimal string in practice
+    rounding: { step: 1000, endWith: -100 },   // in minor units: round up to ¥10, then end in 9 (e.g. ¥5,999)
+    rateUpdatedAt: "2026-12-22T00:00:00Z"
+  },
   // later: shippingZones, legal page links, analytics provider
 }
 ```
@@ -111,13 +131,13 @@ The web app sends these on each API call as headers: `X-Store-Id`, `X-Market`, `
 - **Organised by module:** each business area is a self-contained Express router with its own routes, service and repository:
   ```
   apps/api/src/modules/
-    stores/  markets/  categories/  products/  media/  cart/  customers/
+    stores/  markets/  categories/  products/  search/  media/  cart/  customers/  requests/  suppliers/
     # later: orders/  payments/  notifications/  shipping/  tax/
   ```
 - **Layers inside each module:** `routes` (HTTP + Zod validation) → `service` (business rules) → `repository` (DynamoDB). Only repositories touch DynamoDB.
 - **Request context middleware** resolves `store`, `market` and `locale` once per request and puts them on `req.ctx`. Services use them and never read headers directly.
 - **Localised responses:** public catalogue endpoints return product text in the requested locale (falling back to the store's default language) and the price for the requested market only. Admin endpoints return all translations and all market prices.
-- **Domain events:** services publish events to EventBridge (`customer.registered`, `product.published`, `cart.updated`). Nothing subscribes in Stage 1.
+- **Domain events:** services publish events to EventBridge (`customer.registered`, `product.published`, `cart.updated`, `quote.requested`). Nothing subscribes in Stage 1.
 - **Auth:** API Gateway checks the Cognito JWT on protected routes. Express middleware reads the claims (`sub`, `cognito:groups`) and enforces `admin`-only routes.
 - **Errors:** a consistent JSON error shape `{ error: { code, message, details? } }`, where `code` is stable so the web app can show a translated message.
 - **Versioning:** `/v1/...` prefix.
@@ -129,16 +149,23 @@ The web app sends these on each API call as headers: `X-Store-Id`, `X-Market`, `
 | GET | `/v1/stores/:storeId` | public | Store config (branding, enabled markets) |
 | GET | `/v1/markets` | public | Enabled markets with currency and locales |
 | GET | `/v1/categories` | public | Category tree (localised) |
-| GET | `/v1/products?category=&sort=&cursor=` | public | Product listing for the market (paginated, localised) |
+| GET | `/v1/products?category=&sort=&cursor=&f[metal]=…&f[colour]=…&price=min-max` | public | Product listing for the market (paginated, localised), with **multi-option filters** and **facet counts** for each filter value |
+| GET | `/v1/search?q=&category=&f[...]=&sort=` | public | Keyword search (English and Chinese) with the same filters and facets |
 | GET | `/v1/products/:slug` | public | Product detail (localised, market price) |
 | GET | `/v1/me` / PUT `/v1/me` | customer | Profile (incl. preferred market/locale) |
 | GET | `/v1/cart` | customer | Get saved cart for the current store + market |
 | PUT | `/v1/cart/items/:variantId` | customer | Add / set quantity |
 | DELETE | `/v1/cart/items/:variantId` | customer | Remove item |
 | POST | `/v1/cart/merge` | customer | Merge guest (browser) cart on sign-in |
+| POST | `/v1/quotes` | public or customer | Send a request: `type: "quote"` (items, quantities, custom needs) or `type: "customDesign"` (description, material, stones, size, quantity, budget, deadline, optional base product, attachment keys), plus contact. **Guests may send `quote` only** (email required, no attachments); `customDesign` needs sign-in (Business Plan Q2). Rejected if that type is off for the market. Rate-limited |
+| POST | `/v1/quotes/upload-url` | customer | Presigned S3 upload for a reference image (JPEG/PNG/WebP/HEIC, max 10 MB, max 5 per request), rate-limited |
+| GET | `/v1/quotes` | customer | The customer's own quote requests and their status |
 | POST/PUT/DELETE | `/v1/admin/markets[...]` | admin | Manage markets |
 | POST/PUT/DELETE | `/v1/admin/categories[...]` | admin | Manage categories & attributes |
-| POST/PUT/DELETE | `/v1/admin/products[...]` | admin | Manage products, variants, prices, translations |
+| POST/PUT/DELETE | `/v1/admin/products[...]` | admin | Manage products, variants, prices, translations, minimum order, lead time |
+| POST/PUT/DELETE | `/v1/admin/suppliers[...]` | admin | Manage suppliers (factories). Never exposed by public endpoints |
+| GET/PUT | `/v1/admin/quotes[...]` | admin | Request inbox (quotes and custom designs, filter by type); view attachments via short-lived signed URLs; set status (new, replied, closed, spam) |
+| GET/PUT | `/v1/admin/stores/:storeId` | admin | Store settings, including buying options and business details |
 | POST | `/v1/admin/media/upload-url` | admin | Get presigned S3 upload URL |
 
 ### 3.3 Database (DynamoDB, single table)
@@ -154,6 +181,8 @@ One table with `PK`/`SK` and two GSIs, on-demand billing, point-in-time recovery
 | Variant | `PRODUCT#<productId>` | `VAR#<variantId>` | | |
 | Customer profile | `USER#<cognitoSub>` | `PROFILE` | | |
 | Cart item | `USER#<cognitoSub>` | `CART#<storeId>#<marketId>#<variantId>` | | |
+| Supplier | `STORE#<storeId>` | `SUPPLIER#<supplierId>` | | |
+| Quote request | `QUOTE#<quoteId>` | `META` | `STORE#<storeId>#QUOTE` / `<status>#<createdAt>` | `USER#<cognitoSub>#QUOTE` / `<createdAt>` (signed-in only) |
 
 **Translations and prices live on the item** (simple, one read per product):
 
@@ -163,19 +192,24 @@ One table with `PK`/`SK` and two GSIs, on-demand billing, point-in-time recovery
   "name":        { "en": "Classic Solitaire Ring", "zh-CN": "经典单钻戒指" },
   "description": { "en": "...", "zh-CN": "..." },
   "slug": "classic-solitaire-ring",
-  "markets": ["AU", "US", "CN"],          // where it is sold
-  "attributes": { "metal": "18k-white-gold", "gemstone": "diamond" }
+  "markets": ["AU", "CN"],                // where it is sold (add "US" when that market is switched on)
+  "attributes": { "metal": "18k-white-gold", "gemstone": "diamond" },
+  "trade": {                              // wholesale info, shown publicly
+    "minOrderQty": 30, "leadTimeDays": 25,   // lead time applies to made-to-order variants
+    "customOptions": ["logo", "packaging", "metalColour"]
+  },
+  "supplierId": "01J..."                  // admin-only: stripped from every public response
 }
 // Variant — abbreviated
 {
   "sku": "RING-CS-18WG-6",
   "options": { "ringSize": "6" },
-  "prices": {                              // integer minor units per market
-    "AU": { "amount": 129900, "currency": "AUD" },
-    "US": { "amount": 84900,  "currency": "USD" },
+  "basePrice": { "amount": 129900, "currency": "AUD" },   // used by markets in "converted" mode
+  "prices": {                              // optional manual prices per market; always win over converted (Q11)
     "CN": { "amount": 599900, "currency": "CNY" }
   },
-  "stock": 3
+  "fulfilment": "stock",                   // "stock" (ready stock, quantity tracked) | "madeToOrder" (no limit; product's leadTimeDays shown)
+  "stock": 3                               // used only when fulfilment = "stock"
 }
 ```
 
@@ -187,6 +221,8 @@ Main access patterns:
 - Product by slug: GSI2
 - Product + all variants: `PK=PRODUCT#id`
 - Customer's cart for a store + market: `PK=USER#sub, begins_with(SK, CART#<storeId>#<marketId>#)`
+- Admin quote inbox by status, newest first: GSI1 `STORE#id#QUOTE`, `begins_with(SK, NEW#)`
+- A customer's own quote requests: GSI2 `USER#sub#QUOTE`
 
 Conventions:
 
@@ -195,14 +231,23 @@ Conventions:
 - IDs are ULIDs (sortable by time). Slugs are one per product for Stage 1 (English); per-language slugs can be added for the Next.js site later.
 - Every item has `createdAt`, `updatedAt` and `entityType`.
 - Variants have optional `weightGrams` and dimensions (for Stage 4 shipping).
-- Search/filter is basic in Stage 1. If search becomes important, add OpenSearch Serverless or a hosted search service in a later stage, fed by DynamoDB Streams. Chinese text search needs a search engine that handles Chinese word splitting.
+- **Supplier data is private.** Public product responses are built from an allow-list of fields, so `supplierId` and supplier details can never leak to buyers. A test checks this.
+- A variant price may be absent for a market, meaning "price on request" (wholesale).
+- **Custom design attachments** go to a private `uploads/requests/` prefix in the media bucket. They are never served by the public media CloudFront distribution: admins view them through short-lived signed URLs. Uploads that are never attached to a request are deleted by an S3 lifecycle rule after 1 day.
+- **Price resolution** happens on the server only (`products/pricing.ts`): manual market price if set → else base price × market rate, then rounded → else "on request". The web app never converts. Responses say which was used, and orders (Stage 2) will snapshot the price and rate.
+- **Search and filters (Business Plan Q4, Q5, Q6): built in, no search service.** The catalogue is small (about 20 categories, a few hundred products, several variants each), so the `search` module keeps a compact **catalogue snapshot** per store + market + locale in Lambda memory. It is built from one DynamoDB query, cached for 60 seconds, and dropped when a `product.published`/`product.updated` event arrives. From that snapshot:
+  - **Keyword search:** normalised text (lower case, accents removed, full-width → half-width) over name, description, category names, attribute and option labels, and SKUs, in the active language plus English. Chinese uses **substring and 2-character n-gram matching**, which works well at this size without a word-splitting engine. Results are ranked by field (name > category/options > description).
+  - **Multi-option filters and facets:** filter values come from category attributes and variant options. A product matches when **any of its variants** matches all selected options (e.g. "rose gold" + "size 7" must be the same variant). Facet counts are worked out in the same pass.
+  - The search module has one interface, so OpenSearch Serverless or a hosted search service can replace it if the catalogue ever grows a lot (not expected).
 
 > The full data model with example items goes in `docs/data-model.md` before coding starts.
 
 ### 3.4 Auth (Cognito)
 
 - One User Pool shared by all storefronts and markets. Sign-in with email; self sign-up on; email verification required.
-- Groups: `admin` (added manually). Customers have no group.
+- Groups: `admin` (added manually). Customers have no group. Stage 1 admins: every starting team member (Jam, her China partner, Joe; Business Plan Q7), created by a one-off script.
+- **What guests can submit (Business Plan Q2):** guests can browse, use the cart and **send quote requests** (email required) without an account. Custom design requests (they upload images) and orders (Stage 2) need a signed-in customer. A guest quote is linked to the customer if they later sign up with the same verified email. The web app keeps the cart and any half-filled form in `localStorage` through sign-up, email verification and sign-in, then returns the user to where they were.
+- **Later (Q14):** email sign-in first. Phone-number sign-in for China is added later; the user ID stays the same.
 - An app client for the web (no secret, SRP auth). Hosted UI is not used; MUI forms call Amplify Auth instead, so all sign-in screens are translated by our own i18n.
 - Cognito's own verification/reset emails: Stage 1 uses a **custom message Lambda trigger** to send them in the user's language (`locale` custom attribute, set at sign-up).
 - MFA optional for customers and **required for admins** (proposed).
@@ -212,7 +257,7 @@ Conventions:
 
 ### 3.5 Media (S3)
 
-- Private S3 bucket, served only through CloudFront (Origin Access Control) at `media.homie-store.com.au`.
+- Private S3 bucket, served only through CloudFront (Origin Access Control), at its default CloudFront address for the MVP and `media.<domain>` later.
 - The admin UI asks the API for a **presigned PUT URL** and then uploads straight to S3, so the Lambda never handles file data.
 - Key layout: `stores/<storeId>/products/<productId>/<imageId>.<ext>`.
 - Image resizing: Stage 1 uploads web-ready images (resized client-side to max 2000px, WebP/JPEG). Later, add on-the-fly resizing without changing stored keys.
@@ -239,7 +284,8 @@ Conventions:
 - **Fonts:** self-hosted Latin brand font. For Chinese, use the system font stack (`PingFang SC`, `Microsoft YaHei`, `Noto Sans SC`), because Chinese web fonts are very large.
 - **Layout:** components must handle text length changes (Chinese is shorter, English longer). Avoid fixed-width buttons and labels.
 - `<html lang>` and page titles update with the locale.
-- **Guest cart:** stored in `localStorage` per store + market and merged via `/v1/cart/merge` after sign-in.
+- **Guest cart:** fully usable without an account (Business Plan Q2). Stored in `localStorage` per store + market, priced through the public API (so guests see real market prices), and merged via `/v1/cart/merge` after sign-in.
+- **Country domains later (Business Plan Q15):** `.com.au` and `.com.cn` can both point at the same CloudFront site. A small host → default market map in config decides where `/` sends a first-time visitor. Market and language stay in the URL path, so links are the same on both domains.
 
 #### Working in China
 
@@ -273,14 +319,14 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 
 | Stack | Resources | Notes |
 | --- | --- | --- |
-| `DnsStack` | Route 53 hosted zone, ACM certs (us-east-1 for CloudFront) | Shared by environments |
+| `DnsStack` | Route 53 hosted zone, ACM certs (us-east-1 for CloudFront) | **Not deployed for the MVP.** Added when a domain is bought; other stacks take an optional domain from config |
 | `DataStack` | DynamoDB table, media S3 bucket | `RemovalPolicy.RETAIN` in prod |
 | `AuthStack` | Cognito user pool, client, admin group, triggers (post-confirmation, custom message) | |
 | `ApiStack` | Lambda (Express), HTTP API, authorizer, EventBridge bus | Bundled with `NodejsFunction` (esbuild) |
-| `WebStack` | One `StoreSite` construct per storefront: S3 + CloudFront + DNS record + deploy | `jewellery` now; `pets` later = one more instance |
+| `WebStack` | One `StoreSite` construct per storefront: S3 + CloudFront + (optional) DNS record + deploy | `jewellery` now; `pets` later = one more instance |
 
 - **Environments:** `dev` and `prod`, set via CDK context (e.g. `-c env=dev`). Start in **one AWS account** with names prefixed by environment. Move to separate accounts (AWS Organizations) before real customer data or payments arrive.
-- Domains: prod `jewellery.homie-store.com.au`, `api.homie-store.com.au`; dev `jewellery.dev.homie-store.com.au`, `api.dev.homie-store.com.au`.
+- Addresses: **MVP (no domain yet):** the CloudFront and API Gateway default addresses, printed as CDK outputs and written into the web app's runtime config. Cognito sends emails with its default sender (low daily limit, fine for a review). **After a domain is bought:** prod `jewellery.<domain>`, `api.<domain>`; dev `jewellery.dev.<domain>`, `api.dev.<domain>`. No code changes, only config.
 - CloudFront forwards the `CloudFront-Viewer-Country` header to the API, used only for the "suggested market" banner.
 - Tags on all resources: `project`, `env`, `stage`.
 - Cost controls: an AWS Budget alarm; on-demand DynamoDB; no NAT gateways or VPC needed.
@@ -297,7 +343,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 
 - `pnpm dev` runs the Vite web app and the Express API (via `tsx watch`) together.
 - Local API points at the **dev** DynamoDB/Cognito/S3 by default. Optionally DynamoDB Local in Docker for offline work.
-- A seed script loads the markets (AU/US/CN), the `jewellery` store and sample products with translations and prices.
+- A seed script loads the markets (AU manual pricing; CN converted from AUD with rounding; US off), the `jewellery` store (demo mode on), sample suppliers, and the **AI-generated demo catalogue** (products, translations, prices, trade info and images; Business Plan Q23) from a `seed/demo/` folder: about 20 categories and 100–200 products, each with several variants (Business Plan Q5, Q6). A matching script wipes demo data, so real products can replace it.
 - `.env.example` files document all config. No secrets are committed.
 
 ---
@@ -329,7 +375,12 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | D8 | Market + language in the URL path (`/en-au/...`) | Shareable, bookmarkable, SEO-friendly later | Cookie/local setting only; separate domains per country |
 | D9 | Prices set per market, not exchange-rate converted | Stable, intentional prices per market | Convert from AUD at runtime |
 | D10 | Translations stored as language maps on each item | One read per product; simple admin editing | Separate translation items or tables |
-| D11 | `PaymentProvider` interface chosen per market | Stripe for AU/US, WeChat Pay/Alipay for CN without branching code | Stripe only |
+| D11 | `PaymentProvider` interface chosen per market | Stripe for AU (US later), WeChat Pay/Alipay for CN without branching code | Stripe only |
+| D12 | Quote and custom design requests share one `Request` entity with a `type` | One inbox, one status flow; both can become orders later | Separate entities and endpoints |
+| D13 | Business details stored as store config, not code | Company not registered yet and its country is undecided (Business Plan Q19) | Hard-coded footer/legal text |
+| D14 | Search and facets in Lambda memory over a cached catalogue snapshot | A few hundred products (Q5); no extra service or cost; Chinese handled by n-grams | OpenSearch Serverless (costly minimum), Algolia (external service, China access) |
+| D15 | Pricing mode per market: manual or converted by admin-set rate, manual overrides | Business Plan Q11; predictable prices; no outside service | Manual only; live exchange-rate feed |
+| D16 | Buying options set per store **and** market | All on for the MVP, but any can be turned off for one market if its rules need it (Q12) | Per store only |
 
 ---
 
@@ -337,11 +388,12 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 
 | # | Question | Proposed |
 | --- | --- | --- |
-| T1 | Should the admin area be a separate app/subdomain (`admin.homie-store.com.au`)? | No for Stage 1: an `/admin` route in the web app. Split later if needed. |
+| T1 | Should the admin area be a separate app/subdomain (`admin.<domain>`)? | No for Stage 1: an `/admin` route in the web app. Split later if needed. |
 | T2 | Local API against dev AWS or fully offline? | Dev AWS by default |
 | T3 | Translation workflow: edit JSON in the repo, or a translation tool (e.g. Crowdin, Lokalise) later? | JSON in the repo for Stage 1 |
 | T4 | Per-language product slugs (e.g. Chinese URLs)? | Not in Stage 1; revisit with the Next.js site |
 | T5 | How to test the site from China before launch? | A China-based speed/availability testing service, or a tester in China |
+| T6 | How to stop spam on the request and upload endpoints without reCAPTCHA (blocked in China)? | Uploads need sign-in with a verified email, so only the guest quote form is open (Q2). For it: API Gateway throttling, per-IP and per-email limits in DynamoDB with TTL, a honeypot field, and a "spam" status in the admin inbox. Consider AWS WAF or a China-friendly CAPTCHA before public launch |
 
 ---
 
@@ -350,5 +402,5 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 - [ ] `docs/data-model.md`: full entity definitions and example DynamoDB items (markets, translations, prices)
 - [ ] `docs/api-spec.md`: Stage 1 endpoints with request/response shapes (or an OpenAPI file)
 - [ ] `docs/i18n-guide.md`: locale list, URL rules, translation file layout, fallback rules
-- [ ] `docs/wireframes.md`: key screens (home, category, product, cart, sign-in, market switcher, admin product editor)
+- [ ] `docs/wireframes.md`: key screens (home, category, product, cart, quote request, sign-in, market switcher, admin product editor, admin quote inbox)
 - [ ] `docs/stage-1-backlog.md`: tasks ordered into milestones
