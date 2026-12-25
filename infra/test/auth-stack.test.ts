@@ -1,11 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { App } from "aws-cdk-lib";
-import { Template } from "aws-cdk-lib/assertions";
+import { Match, Template } from "aws-cdk-lib/assertions";
 import { AuthStack } from "../lib/auth-stack";
 import type { EnvName } from "../lib/config";
 
-const synth = (envName: EnvName) =>
-  Template.fromStack(new AuthStack(new App(), `Test-${envName}`, { envName }));
+function synth(envName: EnvName) {
+  // Skips the esbuild step: these tests only check the AWS resources.
+  const app = new App({ context: { "aws:cdk:bundling-stacks": [] } });
+  return Template.fromStack(new AuthStack(app, `Test-${envName}`, { envName }));
+}
 
 test.describe("AuthStack", () => {
   test("lets anyone sign up with a verified email, with optional app-based MFA", () => {
@@ -37,6 +40,19 @@ test.describe("AuthStack", () => {
     });
     const [client] = Object.values(template.findResources("AWS::Cognito::UserPoolClient"));
     expect(client?.Properties.GenerateSecret ?? false).toBe(false);
+  });
+
+  test("records activity whenever tokens are issued, and may only update users", () => {
+    const template = synth("dev");
+    template.hasResourceProperties("AWS::Cognito::UserPool", {
+      LambdaConfig: { PreTokenGeneration: Match.anyValue() },
+      Schema: Match.arrayWith([Match.objectLike({ Name: "last_active", Mutable: true })]),
+    });
+    template.hasResourceProperties("AWS::IAM::Policy", {
+      PolicyDocument: {
+        Statement: [Match.objectLike({ Action: "cognito-idp:AdminUpdateUserAttributes" })],
+      },
+    });
   });
 
   test("never deletes prod users by accident", () => {

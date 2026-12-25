@@ -136,6 +136,7 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     type: "Admin",
     status: "Active",
     createdAt: "2026-12-26T00:00:00.000Z",
+    lastActiveAt: "2026-12-27T02:30:00.000Z",
   } satisfies User;
   const sam = {
     ...jam,
@@ -146,6 +147,7 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     phone: "",
     picture: null,
     type: "Customer",
+    lastActiveAt: null,
   } satisfies User;
   await page.route("**/v1/trpc/admin.users.list*", (route) =>
     route.fulfill({

@@ -14,5 +14,7 @@ export const userSchema = z.object({
   type: z.enum(["Admin", "Customer"]),
   status: z.enum(["Active", "Email not confirmed", "Password reset needed", "Disabled"]),
   createdAt: z.iso.datetime(),
+  /** Last sign-in or signed-in visit, to about an hour. Null if not seen since we began recording. */
+  lastActiveAt: z.iso.datetime().nullable(),
 });
 export type User = z.infer<typeof userSchema>;

@@ -24,6 +24,8 @@ Prod has no user pool yet, so it has no sign-in or admin portal. See "Turn on si
 
 To see who is an admin, open `/admin-portal/users`. That page is read only: changes are made here in the console.
 
+**Last active** on that page is the last sign-in or signed-in visit, accurate to about an hour. Browsing public pages does not count. "–" means not seen since recording began on 2026-12-26. It is saved in the `custom:last_active` attribute by a small function that Cognito runs when it issues tokens (`apps/api/src/triggers/last-active.ts`).
+
 ## Remove an admin
 
 1. Open the user and remove them from the `admin` group.

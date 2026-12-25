@@ -1,6 +1,11 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import * as cognito from "aws-cdk-lib/aws-cognito";
+import { Policy, PolicyStatement } from "aws-cdk-lib/aws-iam";
+import { Architecture, Runtime } from "aws-cdk-lib/aws-lambda";
+import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
+import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import type { Construct } from "constructs";
+import { resolve } from "node:path";
 import type { EnvName } from "./config";
 
 /** What the API and website need to use the user pool. Not secret. */
@@ -27,12 +32,32 @@ export class AuthStack extends Stack {
     super(scope, id, props);
     const isProd = props.envName === "prod";
 
+    const lastActive = new NodejsFunction(this, "LastActive", {
+      description: `Saves when users were last active (${props.envName})`,
+      entry: resolve(__dirname, "../../apps/api/src/triggers/last-active.ts"),
+      runtime: Runtime.NODEJS_22_X,
+      architecture: Architecture.ARM_64,
+      memorySize: 512, // more memory also means a faster start, and sign-in waits for this
+      timeout: Duration.seconds(5),
+      logGroup: new LogGroup(this, "LastActiveLogs", {
+        retention: RetentionDays.ONE_MONTH,
+        removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+      }),
+      bundling: { minify: true, target: "node22" },
+    });
+
     const userPool = new cognito.UserPool(this, "Users", {
       selfSignUpEnabled: true,
       signInAliases: { email: true },
       signInCaseSensitive: false,
       standardAttributes: { email: { required: true, mutable: true } },
       autoVerify: { email: true },
+      // Custom attributes can never be removed or renamed. Users can't write this one: it is not in
+      // the app client's writeAttributes.
+      customAttributes: {
+        last_active: new cognito.StringAttribute({ mutable: true, minLen: 1, maxLen: 40 }),
+      },
+      lambdaTriggers: { preTokenGeneration: lastActive },
       // A changed email counts only after it is verified.
       keepOriginal: { email: true },
       // Must match packages/shared/src/schemas/account.ts.
@@ -49,6 +74,18 @@ export class AuthStack extends Stack {
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
       deletionProtection: isProd,
       removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    });
+
+    // A separate policy, because the function's own one would make the function and the user pool
+    // depend on each other.
+    new Policy(this, "LastActivePolicy", {
+      statements: [
+        new PolicyStatement({
+          actions: ["cognito-idp:AdminUpdateUserAttributes"],
+          resources: [userPool.userPoolArn],
+        }),
+      ],
+      roles: lastActive.role ? [lastActive.role] : [],
     });
 
     userPool.addGroup("Admins", { groupName: "admin", description: "Can use the admin portal" });

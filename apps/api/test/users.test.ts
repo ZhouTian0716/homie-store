@@ -28,6 +28,7 @@ const firstPage = [
     family_name: "Lee",
     phone_number: "+61412345678",
     gender: "female",
+    "custom:last_active": "2026-12-20T10:00:00.000Z",
     picture: "users/jam/profile/picture.jpg",
   }),
   cognitoUser("sam", 2, { picture: "users/jam/profile/picture.jpg" }, { Enabled: false }),
@@ -81,13 +82,14 @@ test.describe("user list", () => {
       type: "Admin",
       status: "Active",
       createdAt: "2026-12-01T00:00:00.000Z",
+      lastActiveAt: "2026-12-20T10:00:00.000Z",
     });
   });
 
   test("ignores a picture that is not the user's own", async () => {
     const res = await list(["admin"]);
     const { data } = (res.json as { result: { data: Record<string, unknown>[] } }).result;
-    expect(data[1]).toMatchObject({ id: "sam", picture: null });
+    expect(data[1]).toMatchObject({ id: "sam", picture: null, lastActiveAt: null });
   });
 
   test("is for admins only", async () => {

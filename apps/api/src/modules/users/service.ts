@@ -4,7 +4,8 @@ import {
   paginateListUsersInGroup,
   type UserType,
 } from "@aws-sdk/client-cognito-identity-provider";
-import type { User } from "@homie/shared/schemas/user";
+import { toIso } from "@homie/shared/dates";
+import { userSchema, type User } from "@homie/shared/schemas/user";
 import { userMediaPath } from "../../lib/user-media.js";
 
 const client = new CognitoIdentityProviderClient({
@@ -50,7 +51,9 @@ function toUser(user: UserType, isAdmin: boolean): User {
     picture: attributes.picture === picturePath ? picturePath : null,
     type: isAdmin ? "Admin" : "Customer",
     status: toStatus(user),
-    createdAt: (user.UserCreateDate ?? new Date(0)).toISOString(),
+    createdAt: toIso(user.UserCreateDate ?? 0),
+    // Saved by triggers/last-active.ts.
+    lastActiveAt: userSchema.shape.lastActiveAt.catch(null).parse(attributes["custom:last_active"]),
   };
 }
 

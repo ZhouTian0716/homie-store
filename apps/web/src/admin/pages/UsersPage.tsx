@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from "@homie/shared/dates";
 import type { User } from "@homie/shared/schemas/user";
 import Avatar from "@mui/material/Avatar";
 import Chip from "@mui/material/Chip";
@@ -8,8 +9,6 @@ import { MaterialReactTable, type MRT_ColumnDef } from "material-react-table";
 import { trpc } from "../../lib/trpc";
 import { userPictureUrl } from "../../lib/userPicture";
 import { useAdminTable } from "../useAdminTable";
-
-const date = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium" });
 
 const fullName = ({ givenName, familyName }: User) => `${givenName} ${familyName}`.trim();
 
@@ -37,7 +36,7 @@ const columns: MRT_ColumnDef<User>[] = [
   {
     accessorKey: "type",
     header: "User type",
-    size: 120,
+    size: 150,
     filterVariant: "select",
     Cell: ({ row }) => (
       <Chip
@@ -56,12 +55,23 @@ const columns: MRT_ColumnDef<User>[] = [
   },
   { accessorKey: "status", header: "Status", size: 160, filterVariant: "select" },
   {
-    accessorKey: "createdAt",
-    header: "Signed up",
-    size: 130,
+    id: "lastActiveAt",
+    accessorFn: ({ lastActiveAt }) => lastActiveAt ?? undefined,
+    header: "Last active",
+    size: 190,
+    sortUndefined: "last",
     enableColumnFilter: false,
     enableGlobalFilter: false,
-    Cell: ({ row }) => date.format(new Date(row.original.createdAt)),
+    Cell: ({ row: { original: user } }) =>
+      user.lastActiveAt ? formatDateTime(user.lastActiveAt) : "–",
+  },
+  {
+    accessorKey: "createdAt",
+    header: "Signed up",
+    size: 150,
+    enableColumnFilter: false,
+    enableGlobalFilter: false,
+    Cell: ({ row }) => formatDate(row.original.createdAt),
   },
 ];
 

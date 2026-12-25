@@ -304,7 +304,7 @@ Two buckets per environment:
 - **UI text:** `react-i18next` with one JSON file per locale per area (`common.json`, `product.json`, `cart.json`, `account.json`). Translation files are loaded only for the active locale.
   - **No hard-coded text in components.** An ESLint rule flags plain-text strings in JSX.
   - The English files are the source; a CI check fails if a key is missing in another locale.
-- **Formatting:** prices with `Intl.NumberFormat(locale, { style: "currency", currency })` (A$1,299.00 / $849.00 / ¥5,999.00), dates with `Intl.DateTimeFormat`. No hand-written currency formatting.
+- **Formatting:** prices with `Intl.NumberFormat(locale, { style: "currency", currency })` (A$1,299.00 / $849.00 / ¥5,999.00), dates with the dayjs helpers in `packages/shared/src/dates.ts`, used by both web and API. Dates are stored and sent as UTC ISO strings. No hand-written currency or date formatting.
 - **MUI component text** (date pickers, pagination, etc.) uses MUI's built-in `enUS`/`zhCN` locale packs, picked from the active locale.
 - **Fonts:** self-hosted Latin brand font. For Chinese, use the system font stack (`PingFang SC`, `Microsoft YaHei`, `Noto Sans SC`), because Chinese web fonts are very large.
 - **Layout:** components must handle text length changes (Chinese is shorter, English longer). Avoid fixed-width buttons and labels.
@@ -412,6 +412,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | D19 | One user pool for customers and admins; MFA optional for everyone at this stage | Very few admins; one account per person; simple sign-in while there is no real data | Separate admin pool with MFA required by Cognito; one pool with the API requiring MFA for admins (possible later) |
 | D20 | Cognito is the source of truth for user details; our data stores only the `sub` | One place to edit, nothing to keep in sync. Limits: Cognito returns 60 users per call, unsorted, and its search covers only a few fields. The admin user list loads everyone and sorts and searches in the browser, which suits up to a few thousand users. After that, copy users to DynamoDB for searching only | User details in DynamoDB, kept in sync with Cognito |
 | D21 | One bucket for users' files: profile pictures are public to view, everything else is private, and uploads use presigned links. Cognito `picture` holds the path | Pictures show anywhere without an API call; design ideas stay private; files never pass through the Lambda; the path still works if the bucket or domain changes | Presigned download links for pictures too (an API call per picture, no caching); a fully public bucket |
+| D22 | "Last active" saved on the user (`custom:last_active`) by a Cognito pre-token-generation trigger | Runs at sign-in and on each hourly token renewal, so it shows activity, not only logins; no database or paid plan | Post-authentication trigger (sign-ins only, and people stay signed in for 30 days); Cognito Plus plan sign-in history |
 
 ---
 

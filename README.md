@@ -247,7 +247,7 @@ These are manual deploys. CI only deploys `main` to `dev`. To deploy the new env
 
 - Add a dependency to one package: `pnpm --filter @homie/web add <pkg>` (use `-D` for dev tools). Add root-level tooling with `pnpm add -Dw <pkg>`.
 - Use `workspace:*` for internal packages.
-- **Packages used by both web and API** (`axios`, `dayjs`, `microdiff`, `zod`) have one version, set under `catalog` in [pnpm-workspace.yaml](pnpm-workspace.yaml). Write `"catalog:"` as the version in each `package.json` that imports them. Put Zod schemas used by both sides in `packages/shared`.
+- **Packages used by both web and API** (`axios`, `dayjs`, `microdiff`, `zod`) have one version, set under `catalog` in [pnpm-workspace.yaml](pnpm-workspace.yaml). Write `"catalog:"` as the version in each `package.json` that imports them. Put Zod schemas used by both sides in `packages/shared`, and use its date helpers ([dates.ts](packages/shared/src/dates.ts)) instead of calling `dayjs` or `Intl` directly.
 - **pnpm's supply-chain protections stay on:**
   - Packages published in the last day are not installed. If an install fails for this reason, use a slightly older version range rather than adding exclusions.
   - Install scripts run only for packages listed under `allowBuilds` in [pnpm-workspace.yaml](pnpm-workspace.yaml). Add to that list only after checking what the script does.

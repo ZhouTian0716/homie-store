@@ -53,6 +53,7 @@ test("lists users with their picture and type", async ({ page }) => {
   const sam = page.getByRole("row", { name: /sam@example.com/ });
   await expect(sam.getByText("S", { exact: true })).toBeVisible();
   await expect(sam.getByText("Customer", { exact: true })).toBeVisible();
+  await expect(jam.getByText(/27 Dec 2026/)).toBeVisible(); // last active
 
   await page.getByRole("searchbox", { name: "Search users" }).fill("customer");
   await expect(page.getByText("1-1 of 1")).toBeVisible();
