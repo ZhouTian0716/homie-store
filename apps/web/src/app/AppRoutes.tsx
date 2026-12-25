@@ -1,9 +1,9 @@
-import { segmentFromLocale } from '@homie/shared';
-import { Navigate, Route, Routes } from 'react-router';
-import { HomePage } from '../pages/HomePage';
-import { NotFoundPage } from '../pages/NotFoundPage';
-import { LocaleLayout } from './LocaleLayout';
-import { getPreferredLocale } from './localePreference';
+import { segmentFromLocale } from "@homie/shared";
+import { Navigate, Route, Routes } from "react-router";
+import { HomePage } from "../pages/HomePage";
+import { NotFoundPage } from "../pages/NotFoundPage";
+import { LocaleLayout } from "./LocaleLayout";
+import { getPreferredLocale } from "./localePreference";
 
 function RootRedirect() {
   return <Navigate to={`/${segmentFromLocale(getPreferredLocale())}`} replace />;

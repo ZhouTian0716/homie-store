@@ -1,0 +1,36 @@
+{
+  "name": "@homie/api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Express API: runs locally and on AWS Lambda",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/local.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1191.0",
+    "@aws-sdk/client-s3": "^3.1075.0",
+    "@aws-sdk/client-ses": "^3.1191.0",
+    "@aws-sdk/client-sns": "^3.1191.0",
+    "@aws-sdk/lib-dynamodb": "^3.1191.0",
+    "@aws-sdk/s3-request-presigner": "^3.1075.0",
+    "@aws-sdk/util-dynamodb": "^3.996.10",
+    "@codegenie/serverless-express": "^4.17.1",
+    "axios": "^1.22.0",
+    "dayjs": "^1.11.23",
+    "express": "^5.3.0",
+    "jwt-decode": "^4.0.0",
+    "node-cache": "^5.1.2"
+  },
+  "devDependencies": {
+    "@homie/config": "workspace:*",
+    "@types/aws-lambda": "^8.10.92",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

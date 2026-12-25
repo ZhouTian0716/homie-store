@@ -1,6 +1,6 @@
-import { pickPreferredLocale, type Locale } from '@homie/shared';
+import { pickPreferredLocale, type Locale } from "@homie/shared";
 
-const STORAGE_KEY = 'homie.locale';
+const STORAGE_KEY = "homie.locale";
 
 export function savePreferredLocale(locale: Locale) {
   try {

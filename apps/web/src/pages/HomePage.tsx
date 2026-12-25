@@ -1,23 +1,23 @@
-import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
-import DesignServicesOutlined from '@mui/icons-material/DesignServicesOutlined';
-import DiamondOutlined from '@mui/icons-material/DiamondOutlined';
-import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
-import Container from '@mui/material/Container';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import type { SvgIconComponent } from '@mui/icons-material';
-import { useTranslation } from 'react-i18next';
+import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
+import DesignServicesOutlined from "@mui/icons-material/DesignServicesOutlined";
+import DiamondOutlined from "@mui/icons-material/DiamondOutlined";
+import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Container from "@mui/material/Container";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import type { SvgIconComponent } from "@mui/icons-material";
+import { useTranslation } from "react-i18next";
 
 // Placeholder visuals until real (or AI-generated demo) photography arrives.
-const ranges: { key: 'fine' | 'fashion' | 'custom' | 'wholesale'; Icon: SvgIconComponent }[] = [
-  { key: 'fine', Icon: DiamondOutlined },
-  { key: 'fashion', Icon: AutoAwesomeOutlined },
-  { key: 'custom', Icon: DesignServicesOutlined },
-  { key: 'wholesale', Icon: Inventory2Outlined },
+const ranges: { key: "fine" | "fashion" | "custom" | "wholesale"; Icon: SvgIconComponent }[] = [
+  { key: "fine", Icon: DiamondOutlined },
+  { key: "fashion", Icon: AutoAwesomeOutlined },
+  { key: "custom", Icon: DesignServicesOutlined },
+  { key: "wholesale", Icon: Inventory2Outlined },
 ];
 
 export function HomePage() {
@@ -36,34 +36,34 @@ export function HomePage() {
           };
         }}
       >
-        <Container maxWidth="md" sx={{ textAlign: 'center' }}>
+        <Container maxWidth="md" sx={{ textAlign: "center" }}>
           <Typography variant="overline" color="secondary">
-            {t('hero.eyebrow')}
+            {t("hero.eyebrow")}
           </Typography>
           <Typography
             variant="h1"
-            sx={{ fontSize: { xs: '2.4rem', md: '3.75rem' }, mt: 1, mb: 3, lineHeight: 1.15 }}
+            sx={{ fontSize: { xs: "2.4rem", md: "3.75rem" }, mt: 1, mb: 3, lineHeight: 1.15 }}
           >
-            {t('hero.title')}
+            {t("hero.title")}
           </Typography>
           <Typography
             variant="h6"
             component="p"
             color="text.secondary"
-            sx={{ fontWeight: 400, maxWidth: 640, mx: 'auto', mb: 5 }}
+            sx={{ fontWeight: 400, maxWidth: 640, mx: "auto", mb: 5 }}
           >
-            {t('hero.subtitle')}
+            {t("hero.subtitle")}
           </Typography>
           <Stack
-            direction={{ xs: 'column', sm: 'row' }}
+            direction={{ xs: "column", sm: "row" }}
             spacing={2}
-            sx={{ justifyContent: 'center' }}
+            sx={{ justifyContent: "center" }}
           >
             <Button variant="contained" size="large" href="#ranges">
-              {t('hero.primaryAction')}
+              {t("hero.primaryAction")}
             </Button>
             <Button variant="outlined" size="large" color="inherit" href="#ranges">
-              {t('hero.secondaryAction')}
+              {t("hero.secondaryAction")}
             </Button>
           </Stack>
         </Container>
@@ -73,29 +73,29 @@ export function HomePage() {
         <Typography
           variant="h3"
           align="center"
-          sx={{ mb: 6, fontSize: { xs: '2rem', md: '2.5rem' } }}
+          sx={{ mb: 6, fontSize: { xs: "2rem", md: "2.5rem" } }}
         >
-          {t('ranges.title')}
+          {t("ranges.title")}
         </Typography>
         <Box
           sx={{
-            display: 'grid',
+            display: "grid",
             gap: 3,
-            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(4, 1fr)" },
           }}
         >
           {ranges.map(({ key, Icon }) => (
-            <Card key={key} variant="outlined" sx={{ height: '100%', bgcolor: 'background.paper' }}>
+            <Card key={key} variant="outlined" sx={{ height: "100%", bgcolor: "background.paper" }}>
               <Box
                 sx={{
-                  aspectRatio: '4 / 5',
-                  display: 'grid',
-                  placeItems: 'center',
+                  aspectRatio: "4 / 5",
+                  display: "grid",
+                  placeItems: "center",
                   background:
-                    'linear-gradient(160deg, rgba(201, 165, 107, 0.18), rgba(201, 165, 107, 0.04))',
+                    "linear-gradient(160deg, rgba(201, 165, 107, 0.18), rgba(201, 165, 107, 0.04))",
                 }}
               >
-                <Icon sx={{ fontSize: 56, color: 'secondary.main' }} />
+                <Icon sx={{ fontSize: 56, color: "secondary.main" }} />
               </Box>
               <CardContent>
                 <Typography variant="h5" gutterBottom>
@@ -105,7 +105,7 @@ export function HomePage() {
                   {t(`ranges.${key}.body`)}
                 </Typography>
                 <Typography variant="overline" color="secondary">
-                  {t('ranges.comingSoon')}
+                  {t("ranges.comingSoon")}
                 </Typography>
               </CardContent>
             </Card>

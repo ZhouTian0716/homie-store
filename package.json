@@ -7,7 +7,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @homie/web dev",
+    "dev": "pnpm --parallel --filter @homie/web --filter @homie/api dev",
     "build": "pnpm -r --if-present build",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -16,7 +16,8 @@
     "test": "pnpm -r --if-present test",
     "check:locales": "pnpm --filter @homie/web check:locales",
     "synth": "pnpm --filter @homie/web build && pnpm --filter @homie/infra synth",
-    "deploy:dev": "pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:dev"
+    "deploy:dev": "pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:dev",
+    "deploy:prod": "pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:prod"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

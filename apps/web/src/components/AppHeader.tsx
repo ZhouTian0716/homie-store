@@ -1,18 +1,18 @@
-import { segmentFromLocale } from '@homie/shared';
-import AppBar from '@mui/material/AppBar';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Container from '@mui/material/Container';
-import Toolbar from '@mui/material/Toolbar';
-import Typography from '@mui/material/Typography';
-import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router';
-import { useLocale } from '../app/useLocale';
-import { brand } from '../config/brand';
-import { LanguageSwitcher } from './LanguageSwitcher';
-import { ThemeModeToggle } from './ThemeModeToggle';
+import { segmentFromLocale } from "@homie/shared";
+import AppBar from "@mui/material/AppBar";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Container from "@mui/material/Container";
+import Toolbar from "@mui/material/Toolbar";
+import Typography from "@mui/material/Typography";
+import { useTranslation } from "react-i18next";
+import { Link as RouterLink } from "react-router";
+import { useLocale } from "../app/useLocale";
+import { brand } from "../config/brand";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ThemeModeToggle } from "./ThemeModeToggle";
 
-const navItems = ['fine', 'fashion', 'custom', 'wholesale'] as const;
+const navItems = ["fine", "fashion", "custom", "wholesale"] as const;
 
 export function AppHeader() {
   const { t } = useTranslation();
@@ -22,10 +22,10 @@ export function AppHeader() {
     <AppBar
       position="sticky"
       sx={{
-        bgcolor: 'background.default',
+        bgcolor: "background.default",
         borderBottom: 1,
-        borderColor: 'divider',
-        backdropFilter: 'blur(8px)',
+        borderColor: "divider",
+        backdropFilter: "blur(8px)",
       }}
     >
       <Container maxWidth="lg">
@@ -35,9 +35,9 @@ export function AppHeader() {
             to={`/${segmentFromLocale(locale)}`}
             variant="h5"
             sx={{
-              color: 'text.primary',
-              textDecoration: 'none',
-              letterSpacing: '0.35em',
+              color: "text.primary",
+              textDecoration: "none",
+              letterSpacing: "0.35em",
               fontWeight: 500,
               flexGrow: 1,
             }}
@@ -50,10 +50,10 @@ export function AppHeader() {
         <Box
           component="nav"
           sx={{
-            display: 'flex',
-            justifyContent: { xs: 'flex-start', md: 'center' },
+            display: "flex",
+            justifyContent: { xs: "flex-start", md: "center" },
             gap: { xs: 0.5, md: 3 },
-            overflowX: 'auto',
+            overflowX: "auto",
             pb: 1,
           }}
         >
@@ -63,7 +63,7 @@ export function AppHeader() {
               href="#ranges"
               color="inherit"
               size="small"
-              sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}
+              sx={{ whiteSpace: "nowrap", color: "text.secondary" }}
             >
               {t(`nav.${item}`)}
             </Button>

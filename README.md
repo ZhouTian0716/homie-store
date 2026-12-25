@@ -6,7 +6,7 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 - Architecture and decisions: [Tech stack](Tech/Tech-Stack.md)
 - What has been done so far: [Progress notes](Progress-Notes/)
 
-**Current stage:** Stage 1, round 1. The repository, CI, the web app shell and the CDK hosting are in place. There is no API, database or login yet.
+**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check only) are in place. There is no database or login yet, and the web app doesn't call the API yet.
 
 | Environment | URL                                     | Deployed by                                             |
 | ----------- | --------------------------------------- | ------------------------------------------------------- |
@@ -30,7 +30,7 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 nvm use               # Node 22
 corepack enable       # lets Corepack provide the pinned pnpm
 pnpm install
-pnpm dev              # http://localhost:5173
+pnpm dev              # web: http://localhost:5173, API: http://localhost:3000/v1/health
 ```
 
 If `pnpm` says the project is configured for yarn, a parent folder's `package.json` pins yarn. Run pnpm as `corepack pnpm <command>` instead.
@@ -47,12 +47,19 @@ apps/
     src/theme/        MUI theme (light/dark colour schemes, fonts, MUI locale packs)
     src/config/       Brand name and demo mode
     scripts/          check-locales.mjs
+  api/                Express API: runs locally and on AWS Lambda
+    src/app.ts        The Express app: middleware and routes
+    src/local.ts      Local entry point (listens on port 3000)
+    src/lambda.ts     Lambda entry point
+    src/modules/      One folder per business area (health for now)
+    src/middleware/   Request logging, errors, no-store caching
 packages/
   shared/             Code shared by web, API and infra (locale list and helpers for now)
   config/             Shared tsconfig presets (base, react, node)
 infra/                AWS CDK app
   bin/app.ts          Entry point: picks the environment from `-c env=dev|prod`
   lib/web-stack.ts    Storefront websites
+  lib/api-stack.ts    API Gateway + Lambda for apps/api
   lib/constructs/     StoreSite: S3 + CloudFront + deployment for one storefront
   lib/github-oidc-stack.ts  GitHub Actions deploy role (no stored AWS keys)
   test/               CDK assertion tests
@@ -69,7 +76,7 @@ Run from the repo root.
 
 | Command                             | What it does                                                                         |
 | ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm dev`                          | Web app with hot reload at <http://localhost:5173>                                   |
+| `pnpm dev`                          | Web app (<http://localhost:5173>) and API (<http://localhost:3000>) with hot reload  |
 | `pnpm lint`                         | ESLint over the whole repo                                                           |
 | `pnpm typecheck`                    | `tsc --noEmit` in every package                                                      |
 | `pnpm test`                         | Vitest in every package                                                              |
@@ -77,7 +84,7 @@ Run from the repo root.
 | `pnpm format` / `pnpm format:check` | Prettier write / check                                                               |
 | `pnpm build`                        | Build every package that has a build (currently the web app → `apps/web/dist`)       |
 | `pnpm synth`                        | Build the web app, then synthesise the CDK app for `dev`                             |
-| `pnpm deploy:dev`                   | Build the web app and deploy the `dev` website                                       |
+| `pnpm deploy:dev`                   | Build the web app and deploy the `dev` website and API                               |
 
 Run one package's script with a filter, for example `pnpm --filter @homie/web test`.
 
@@ -109,6 +116,15 @@ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:loca
 
 The brand name, wordmark and the demo notice switch are in [apps/web/src/config/brand.ts](apps/web/src/config/brand.ts). Don't hard-code the brand anywhere else.
 
+### API (`apps/api`)
+
+- Run it alone with `pnpm --filter @homie/api dev`, then open <http://localhost:3000/v1/health>. Set `PORT` to use another port.
+- **Adding a route:** create `src/modules/<area>/routes.ts` with an Express router and mount it in [apps/api/src/app.ts](apps/api/src/app.ts) under `/v1`.
+- **Errors:** throw `new AppError(status, code, message)` for errors the caller may see. Anything else is logged and returned as a generic 500. Every error has the shape `{ error: { code, message, details? } }`.
+- **Never log** headers, query strings, bodies or whole Lambda events: they can hold login tokens and customer details.
+- `jwt-decode` does not verify tokens, so never use it for login or permission checks.
+- `@codegenie/serverless-express` stays on version 4: version 5 needs Node 24.
+
 ## 6. Infrastructure (AWS CDK)
 
 - Region `ap-southeast-2`. Environment is chosen with `-c env=dev|prod`, and stacks are named `HomieStore-<env>-<Name>`.
@@ -119,6 +135,9 @@ The brand name, wordmark and the demo notice switch are in [apps/web/src/config/
   - Security headers.
   - `assets/*` is cached for a year; `index.html` is `no-cache`, and the CDN cache is cleared on every deploy.
   - `dev` buckets are deleted with the stack; `prod` buckets are kept.
+- **`HomieStore-<env>-Api`**: an API Gateway HTTP API that sends every request to one Lambda running `apps/api`. Express does the routing, so new routes need no infrastructure change. CDK bundles the code itself; there is no separate API build step.
+  - Browsers may call it only from the sites listed in `webOrigins` in [infra/lib/config.ts](infra/lib/config.ts).
+  - Logs are kept for 30 days.
 - **`HomieStore-GithubOidc`** is account-wide and deployed once by hand (see §7).
 - The web app must be built before synth or deploy. CDK stops with a clear error if `apps/web/dist` is missing. The root `pnpm synth` and `pnpm deploy:dev` scripts build it first.
 - The account must be CDK-bootstrapped once per region (already done for the current account): `pnpm --filter @homie/infra exec cdk bootstrap aws://<account-id>/ap-southeast-2`.
@@ -130,7 +149,7 @@ The brand name, wordmark and the demo notice switch are in [apps/web/src/config/
 | Deploy `prod` from a laptop (avoid; use the workflow) | `pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:prod`  |
 | Remove the `dev` website (deletes its bucket)         | `pnpm --filter @homie/infra exec cdk destroy -c env=dev HomieStore-dev-Web` |
 
-The site URL is printed as the `SiteUrl` stack output after each deploy.
+The website and API addresses are printed as the `SiteUrl` and `ApiUrl` stack outputs after each deploy.
 
 ### Set up and deploy a new environment
 
@@ -139,8 +158,10 @@ The site URL is printed as the `SiteUrl` stack output after each deploy.
 1. **Add the name** in [infra/lib/config.ts](infra/lib/config.ts) (skip this for `prod`, which is already there):
 
    ```ts
-   export const envNames = ['dev', 'staging', 'prod'] as const;
+   export const envNames = ["dev", "staging", "prod"] as const;
    ```
+
+   Also add a `staging` entry to `webOrigins` in the same file. Use `[]` for the first deploy, because the site has no URL yet. Then put its `SiteUrl` there (no trailing slash) and deploy again, so the site can call the API.
 
 2. **Check the AWS account.** It must be the intended one, and bootstrapped (already done for the current account; see the bootstrap command above).
 
@@ -162,7 +183,7 @@ The site URL is printed as the `SiteUrl` stack output after each deploy.
 
 To release a new version later, check out the branch you want and repeat step 3.
 
-To remove the environment: `pnpm --filter @homie/infra exec cdk destroy -c env=staging HomieStore-staging-Web`. Every environment except `prod` deletes its bucket.
+To remove the environment: `pnpm --filter @homie/infra exec cdk destroy -c env=staging "HomieStore-staging-*"`. Every environment except `prod` deletes its bucket.
 
 These are manual deploys. CI only deploys `main` to `dev`. To deploy the new environment from CI, add a job to [ci.yml](.github/workflows/ci.yml) modelled on `deploy-dev`, create a GitHub Environment with the same name, and rerun `pnpm --filter @homie/infra deploy:github-oidc` so the deploy role trusts it (see §7).
 
@@ -196,7 +217,7 @@ These are manual deploys. CI only deploys `main` to `dev`. To deploy the new env
 
 - TypeScript everywhere, strict mode. Shared compiler settings come from `packages/config`.
 - Formatting: Prettier (single quotes, 100 columns), enforced in CI. Editor basics are in `.editorconfig`.
-- No secrets in the repo. `.env*` files are ignored; document settings in `.env.example` when the API arrives.
+- No secrets in the repo. `.env*` files are ignored; document settings in `.env.example` when the API needs its first one.
 - Planning docs in `Business/` and `Tech/` are edited by hand. Record decisions there, and add a note to `Progress-Notes/` after each round of work.
 
 ## 10. Troubleshooting

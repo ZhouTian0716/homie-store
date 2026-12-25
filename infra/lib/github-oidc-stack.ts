@@ -1,6 +1,6 @@
-import { CfnOutput, Duration, Stack, type StackProps } from 'aws-cdk-lib';
-import * as iam from 'aws-cdk-lib/aws-iam';
-import type { Construct } from 'constructs';
+import { CfnOutput, Duration, Stack, type StackProps } from "aws-cdk-lib";
+import * as iam from "aws-cdk-lib/aws-iam";
+import type { Construct } from "constructs";
 
 export interface GithubOidcStackProps extends StackProps {
   /** `owner/repo` allowed to deploy. */
@@ -18,21 +18,21 @@ export class GithubOidcStack extends Stack {
   constructor(scope: Construct, id: string, props: GithubOidcStackProps) {
     super(scope, id, props);
 
-    const provider = new iam.OidcProviderNative(this, 'GithubProvider', {
-      url: 'https://token.actions.githubusercontent.com',
-      clientIds: ['sts.amazonaws.com'],
+    const provider = new iam.OidcProviderNative(this, "GithubProvider", {
+      url: "https://token.actions.githubusercontent.com",
+      clientIds: ["sts.amazonaws.com"],
     });
 
-    const role = new iam.Role(this, 'DeployRole', {
+    const role = new iam.Role(this, "DeployRole", {
       description: `GitHub Actions deploys for ${props.githubRepo}`,
       maxSessionDuration: Duration.hours(1),
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
-          'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
         },
         StringLike: {
-          'token.actions.githubusercontent.com:sub': props.environments.map(
-            (environment) => `repo:${props.githubRepo}:environment:${environment}`,
+          "token.actions.githubusercontent.com:sub": props.environments.map(
+            (environment) => `repo:${props.githubRepo}:environment:${environment}`
           ),
         },
       }),
@@ -40,13 +40,13 @@ export class GithubOidcStack extends Stack {
 
     role.addToPolicy(
       new iam.PolicyStatement({
-        actions: ['sts:AssumeRole'],
+        actions: ["sts:AssumeRole"],
         resources: [`arn:${this.partition}:iam::${this.account}:role/cdk-hnb659fds-*`],
-      }),
+      })
     );
 
-    new CfnOutput(this, 'DeployRoleArn', {
-      description: 'Set as the AWS_DEPLOY_ROLE_ARN variable in GitHub (Settings → Variables)',
+    new CfnOutput(this, "DeployRoleArn", {
+      description: "Set as the AWS_DEPLOY_ROLE_ARN variable in GitHub (Settings → Variables)",
       value: role.roleArn,
     });
   }

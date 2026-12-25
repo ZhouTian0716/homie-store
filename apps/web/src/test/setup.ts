@@ -1,6 +1,6 @@
-import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
-import '../i18n';
+import { cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+import "../i18n";
 
 // jsdom has no matchMedia; MUI's colour-scheme code needs it.
 if (!window.matchMedia) {

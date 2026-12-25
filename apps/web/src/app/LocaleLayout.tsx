@@ -1,15 +1,15 @@
-import { localeFromSegment, segmentFromLocale } from '@homie/shared';
-import Box from '@mui/material/Box';
-import CssBaseline from '@mui/material/CssBaseline';
-import { ThemeProvider } from '@mui/material/styles';
-import { useLayoutEffect, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Navigate, Outlet, useLocation, useParams } from 'react-router';
-import { AppFooter } from '../components/AppFooter';
-import { AppHeader } from '../components/AppHeader';
-import { DemoNotice } from '../components/DemoNotice';
-import { createAppTheme } from '../theme/theme';
-import { getPreferredLocale, savePreferredLocale } from './localePreference';
+import { localeFromSegment, segmentFromLocale } from "@homie/shared";
+import Box from "@mui/material/Box";
+import CssBaseline from "@mui/material/CssBaseline";
+import { ThemeProvider } from "@mui/material/styles";
+import { useLayoutEffect, useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { Navigate, Outlet, useLocation, useParams } from "react-router";
+import { AppFooter } from "../components/AppFooter";
+import { AppHeader } from "../components/AppHeader";
+import { DemoNotice } from "../components/DemoNotice";
+import { createAppTheme } from "../theme/theme";
+import { getPreferredLocale, savePreferredLocale } from "./localePreference";
 
 /**
  * Everything under `/:localeSegment`. Sets the UI language, MUI's component language and
@@ -40,7 +40,7 @@ export function LocaleLayout() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline enableColorScheme />
-      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
         <DemoNotice />
         <AppHeader />
         <Box component="main" sx={{ flexGrow: 1 }}>

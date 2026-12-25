@@ -5,9 +5,9 @@
  * `enabled: false` keeps a language ready but hidden (e.g. en-US until the US market opens).
  */
 export const LOCALES = {
-  'en-AU': { segment: 'en-au', label: 'English (Australia)', shortLabel: 'EN', enabled: true },
-  'zh-CN': { segment: 'zh-cn', label: '简体中文', shortLabel: '中文', enabled: true },
-  'en-US': { segment: 'en-us', label: 'English (US)', shortLabel: 'EN-US', enabled: false },
+  "en-AU": { segment: "en-au", label: "English (Australia)", shortLabel: "EN", enabled: true },
+  "zh-CN": { segment: "zh-cn", label: "简体中文", shortLabel: "中文", enabled: true },
+  "en-US": { segment: "en-us", label: "English (US)", shortLabel: "EN-US", enabled: false },
 } as const satisfies Record<
   string,
   { segment: string; label: string; shortLabel: string; enabled: boolean }
@@ -15,14 +15,14 @@ export const LOCALES = {
 
 export type Locale = keyof typeof LOCALES;
 
-export const DEFAULT_LOCALE: Locale = 'en-AU';
+export const DEFAULT_LOCALE: Locale = "en-AU";
 
 export const ENABLED_LOCALES: readonly Locale[] = (Object.keys(LOCALES) as Locale[]).filter(
-  (locale) => LOCALES[locale].enabled,
+  (locale) => LOCALES[locale].enabled
 );
 
 export function isEnabledLocale(value: unknown): value is Locale {
-  return typeof value === 'string' && (ENABLED_LOCALES as readonly string[]).includes(value);
+  return typeof value === "string" && (ENABLED_LOCALES as readonly string[]).includes(value);
 }
 
 /** `en-au` → `en-AU`; unknown or disabled segments → undefined. */
@@ -42,7 +42,7 @@ export function segmentFromLocale(locale: Locale): string {
  */
 export function pickPreferredLocale(
   saved: string | null | undefined,
-  browserLanguages: readonly string[],
+  browserLanguages: readonly string[]
 ): Locale {
   if (isEnabledLocale(saved)) return saved;
 
@@ -50,8 +50,8 @@ export function pickPreferredLocale(
     const lower = language.toLowerCase();
     const exact = ENABLED_LOCALES.find((locale) => locale.toLowerCase() === lower);
     if (exact) return exact;
-    if (lower.startsWith('zh') && isEnabledLocale('zh-CN')) return 'zh-CN';
-    if (lower.startsWith('en')) return DEFAULT_LOCALE;
+    if (lower.startsWith("zh") && isEnabledLocale("zh-CN")) return "zh-CN";
+    if (lower.startsWith("en")) return DEFAULT_LOCALE;
   }
 
   return DEFAULT_LOCALE;

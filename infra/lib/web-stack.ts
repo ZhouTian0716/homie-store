@@ -1,7 +1,7 @@
-import { Stack, type StackProps } from 'aws-cdk-lib';
-import type { Construct } from 'constructs';
-import type { EnvName } from './config';
-import { StoreSite } from './constructs/store-site';
+import { Stack, type StackProps } from "aws-cdk-lib";
+import type { Construct } from "constructs";
+import type { EnvName } from "./config";
+import { StoreSite } from "./constructs/store-site";
 
 export interface WebStackProps extends StackProps {
   readonly envName: EnvName;
@@ -15,10 +15,10 @@ export class WebStack extends Stack {
   constructor(scope: Construct, id: string, props: WebStackProps) {
     super(scope, id, props);
 
-    this.jewellery = new StoreSite(this, 'Jewellery', {
-      storeId: 'jewellery',
+    this.jewellery = new StoreSite(this, "Jewellery", {
+      storeId: "jewellery",
       webDistPath: props.webDistPath,
-      retain: props.envName === 'prod',
+      retain: props.envName === "prod",
       envName: props.envName,
     });
   }

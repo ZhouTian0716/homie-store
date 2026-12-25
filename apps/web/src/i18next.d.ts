@@ -1,10 +1,10 @@
-import 'i18next';
-import type { defaultNS, resources } from './i18n';
+import "i18next";
+import type { defaultNS, resources } from "./i18n";
 
 // Typed translation keys: t('hero.title') is checked at compile time.
-declare module 'i18next' {
+declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: typeof defaultNS;
-    resources: (typeof resources)['en'];
+    resources: (typeof resources)["en"];
   }
 }
