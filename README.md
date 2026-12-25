@@ -132,6 +132,40 @@ The brand name, wordmark and the demo notice switch are in [apps/web/src/config/
 
 The site URL is printed as the `SiteUrl` stack output after each deploy.
 
+### Set up and deploy a new environment
+
+**A Git branch is not an environment.** A deploy uploads whatever is checked out to the environment named in the command. Running `pnpm deploy:dev` from any branch, including the `dev` branch, replaces the existing `dev` site (<https://d368pbbt06kv8d.cloudfront.net>). To get a separate site with its own URL, create a new environment. The steps below use `staging` as the example name.
+
+1. **Add the name** in [infra/lib/config.ts](infra/lib/config.ts) (skip this for `prod`, which is already there):
+
+   ```ts
+   export const envNames = ['dev', 'staging', 'prod'] as const;
+   ```
+
+2. **Check the AWS account.** It must be the intended one, and bootstrapped (already done for the current account; see the bootstrap command above).
+
+   ```sh
+   aws sts get-caller-identity
+   ```
+
+3. **Build, preview the changes, then deploy** from the repo root:
+
+   ```sh
+   pnpm --filter @homie/web build
+   pnpm --filter @homie/infra exec cdk diff -c env=staging "HomieStore-staging-*"
+   pnpm --filter @homie/infra exec cdk deploy -c env=staging "HomieStore-staging-*"
+   ```
+
+   The first deploy creates a new bucket and CloudFront distribution, so it takes several minutes. Other environments are not touched.
+
+4. **Open the `SiteUrl`** printed at the end, and add it to the environment table at the top of this README.
+
+To release a new version later, check out the branch you want and repeat step 3.
+
+To remove the environment: `pnpm --filter @homie/infra exec cdk destroy -c env=staging HomieStore-staging-Web`. Every environment except `prod` deletes its bucket.
+
+These are manual deploys. CI only deploys `main` to `dev`. To deploy the new environment from CI, add a job to [ci.yml](.github/workflows/ci.yml) modelled on `deploy-dev`, create a GitHub Environment with the same name, and rerun `pnpm --filter @homie/infra deploy:github-oidc` so the deploy role trusts it (see §7).
+
 ## 7. CI/CD (GitHub Actions)
 
 - **[ci.yml](.github/workflows/ci.yml)** runs on every pull request and on `main`: install → format check → lint → typecheck → tests → translation check → web build + CDK synth.
