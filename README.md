@@ -179,8 +179,8 @@ Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example
 - **`HomieStore-<env>-Api`**: an API Gateway HTTP API that sends every request to one Lambda running `apps/api`. Express does the routing, so new routes need no infrastructure change. CDK bundles the code itself; there is no separate API build step.
   - Browsers may call it only from the sites listed in `webOrigins` in [infra/lib/config.ts](infra/lib/config.ts).
   - Logs are kept for 30 days.
-- **`HomieStore-<env>-Auth`** (not on prod yet): the Cognito user pool, its `admin` group and the web app client.
-- **`HomieStore-<env>-Media`** (not on prod yet): the bucket for users' files. Only profile pictures are public.
+- **`HomieStore-<env>-Auth`**: the Cognito user pool, its `admin` group and the web app client.
+- **`HomieStore-<env>-Media`**: the bucket for users' files. Only profile pictures are public.
 - **`HomieStore-GithubOidc`** is account-wide and deployed once by hand (see §7).
 - The web app must be built before synth or deploy. CDK stops with a clear error if `apps/web/dist` is missing. The root `pnpm synth` and `pnpm deploy:dev` scripts build it first.
 - The account must be CDK-bootstrapped once per region (already done for the current account): `pnpm --filter @homie/infra exec cdk bootstrap aws://<account-id>/ap-southeast-2`.

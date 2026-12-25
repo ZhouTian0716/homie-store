@@ -2,6 +2,7 @@
 window.homieConfig = {
   apiUrl: "http://localhost:3000",
   demoPage: true,
+  demoNotice: true,
   // The dev user pool and file bucket (HomieStore-dev-Auth and -Media stack outputs). Not secret.
   auth: { userPoolId: "ap-southeast-2_V8Lxk8of1", clientId: "13dbt4c76800m4lrac9cu8a38" },
   userMediaUrl:
