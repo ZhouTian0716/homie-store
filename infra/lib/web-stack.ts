@@ -19,6 +19,7 @@ export class WebStack extends Stack {
       storeId: 'jewellery',
       webDistPath: props.webDistPath,
       retain: props.envName === 'prod',
+      envName: props.envName,
     });
   }
 }

@@ -6,8 +6,10 @@ import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import { Construct } from 'constructs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { EnvName } from '../config';
 
 export interface StoreSiteProps {
+  readonly envName: EnvName;
   /** Storefront ID, e.g. `jewellery`. A second storefront is one more StoreSite. */
   readonly storeId: string;
   /** Folder with the built web app (`apps/web/dist`). */
@@ -60,7 +62,7 @@ export class StoreSite extends Construct {
     });
 
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
-      comment: `${props.storeId} storefront`,
+      comment: `${props.storeId} storefront distribution (${props.envName})`,
       defaultRootObject: 'index.html',
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(this.bucket),
