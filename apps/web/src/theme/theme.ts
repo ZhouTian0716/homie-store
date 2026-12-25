@@ -1,6 +1,7 @@
 import type { Locale } from "@homie/shared";
 import { createTheme } from "@mui/material/styles";
 import { enUS, zhCN, type Localization } from "@mui/material/locale";
+import type {} from "@mui/material/themeCssVarsAugmentation"; // types for CSS variable themes
 
 /** MUI's own component text (pagination, date pickers…) per site language. */
 const muiLocales: Record<Locale, Localization> = {

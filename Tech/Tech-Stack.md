@@ -36,7 +36,7 @@
 ```
 homie-store/
 ├── apps/
-│   ├── web/                 # React 18 + Vite + MUI (storefront + /admin)
+│   ├── web/                 # React 18 + Vite + MUI (storefront + /admin-portal)
 │   │   └── src/locales/     # en/ (all English), zh-CN/; add en-AU/ or en-US/ only where wording differs
 │   ├── api/                 # Express app (runs locally AND on Lambda)
 │   └── landing/             # (Stage 5) Next.js marketing site, uses the same API
@@ -273,7 +273,7 @@ Conventions:
 - MUI v6+ with a theme built from Store config; `@mui/icons-material`.
 - React Router (data routers); TanStack Query for server state (query keys include market + locale); React Hook Form + Zod for forms.
 - API calls go through the tRPC client (`apps/web/src/lib/trpc.ts`) with TanStack Query. The client will add the store/market/locale headers automatically. axios (`src/lib/http.ts`) is for REST routes, S3 uploads and other services.
-- Admin area under `/admin/*`: a lazy-loaded route bundle, guarded by the `admin` group.
+- Admin area under `/admin-portal/*` (`apps/web/src/admin`): a lazy-loaded route bundle, English only. It will be guarded by the `admin` group; until sign-in exists it is off on prod and uses dummy data.
 
 #### Internationalisation (i18n)
 
@@ -394,7 +394,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 
 | # | Question | Proposed |
 | --- | --- | --- |
-| T1 | Should the admin area be a separate app/subdomain (`admin.<domain>`)? | No for Stage 1: an `/admin` route in the web app. Split later if needed. |
+| T1 | Should the admin area be a separate app/subdomain (`admin.<domain>`)? | No for Stage 1: an `/admin-portal` route in the web app. Split later if needed. |
 | T2 | Local API against dev AWS or fully offline? | Dev AWS by default |
 | T3 | Translation workflow: edit JSON in the repo, or a translation tool (e.g. Crowdin, Lokalise) later? | JSON in the repo for Stage 1 |
 | T4 | Per-language product slugs (e.g. Chinese URLs)? | Not in Stage 1; revisit with the Next.js site |
