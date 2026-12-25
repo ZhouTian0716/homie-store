@@ -20,8 +20,8 @@ How we use pnpm in this repo. Run every command from the repo root.
 | Add a tool for the whole repo                              | `pnpm add -Dw <pkg>`                        |
 | Add a package that is in the catalog                       | `pnpm --filter @homie/api add zod@catalog:` |
 | Remove a package                                           | `pnpm --filter @homie/web remove <pkg>`     |
-| Run a script in one package                                | `pnpm --filter @homie/web test`             |
-| Run a script in every package that has it                  | `pnpm -r --if-present test`                 |
+| Run a script in one package                                | `pnpm --filter @homie/web build`            |
+| Run a script in every package that has it                  | `pnpm -r --if-present typecheck`            |
 | See what is outdated                                       | `pnpm outdated -r`                          |
 | See which version is installed, and why                    | `pnpm why -r <pkg>`                         |
 

@@ -5,6 +5,8 @@ node_modules/
 dist/
 cdk.out/
 coverage/
+test-results/
+playwright-report/
 *.tsbuildinfo
 
 # Environment / local config

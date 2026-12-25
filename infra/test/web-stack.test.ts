@@ -1,9 +1,9 @@
+import { expect, test } from "@playwright/test";
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
 import { WebStack } from "../lib/web-stack";
 
 function synth(envName: "dev" | "prod") {
@@ -13,13 +13,25 @@ function synth(envName: "dev" | "prod") {
   const stack = new WebStack(app, `Test-${envName}`, {
     envName,
     webDistPath: dist,
+    apiUrl: "https://api.example",
     env: { account: "123456789012", region: "ap-southeast-2" },
   });
   return Template.fromStack(stack);
 }
 
-describe("WebStack", () => {
-  it("keeps the bucket private and encrypted", () => {
+/** The settings CDK writes into config.js during the deploy. */
+function webConfig(envName: "dev" | "prod"): unknown {
+  const deployments = Object.values(synth(envName).findResources("Custom::CDKBucketDeployment"));
+  const markers = deployments.flatMap(
+    ({ Properties }) => (Properties.SourceMarkers ?? []) as Record<string, string>[]
+  );
+  const values = markers.flatMap((marker) => Object.values(marker));
+  expect(values).toHaveLength(1);
+  return JSON.parse(values[0] ?? "");
+}
+
+test.describe("WebStack", () => {
+  test("keeps the bucket private and encrypted", () => {
     synth("dev").hasResourceProperties("AWS::S3::Bucket", {
       PublicAccessBlockConfiguration: {
         BlockPublicAcls: true,
@@ -31,7 +43,7 @@ describe("WebStack", () => {
     });
   });
 
-  it("serves the site through CloudFront with OAC, HTTPS and SPA fallback", () => {
+  test("serves the site through CloudFront with OAC, HTTPS and SPA fallback", () => {
     const template = synth("dev");
     template.resourceCountIs("AWS::CloudFront::OriginAccessControl", 1);
     template.hasResourceProperties("AWS::CloudFront::Distribution", {
@@ -47,19 +59,25 @@ describe("WebStack", () => {
     });
   });
 
-  it("removes dev buckets but retains prod buckets", () => {
+  test("tells each site its API address, and shows the demo page only on dev", () => {
+    expect(webConfig("dev")).toEqual({ apiUrl: "https://api.example", demoPage: true });
+    expect(webConfig("prod")).toEqual({ apiUrl: "https://api.example", demoPage: false });
+  });
+
+  test("removes dev buckets but retains prod buckets", () => {
     const dev = synth("dev").findResources("AWS::S3::Bucket");
     const prod = synth("prod").findResources("AWS::S3::Bucket");
     expect(Object.values(dev)[0]?.DeletionPolicy).toBe("Delete");
     expect(Object.values(prod)[0]?.DeletionPolicy).toBe("Retain");
   });
 
-  it("fails clearly when the web app has not been built", () => {
+  test("fails clearly when the web app has not been built", () => {
     expect(
       () =>
         new WebStack(new App(), "Missing", {
           envName: "dev",
           webDistPath: join(tmpdir(), "does-not-exist"),
+          apiUrl: "https://api.example",
         })
     ).toThrow(/pnpm --filter @homie\/web build/);
   });

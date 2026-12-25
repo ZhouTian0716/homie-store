@@ -8,7 +8,6 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
     "check:locales": "node scripts/check-locales.mjs"
   },
   "dependencies": {
@@ -40,15 +39,11 @@
   "devDependencies": {
     "@homie/api": "workspace:*",
     "@homie/config": "workspace:*",
-    "@testing-library/dom": "^10.4.0",
-    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.0.0",
-    "jsdom": "^31.3.0",
     "typescript": "~6.0.3",
-    "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vite": "^8.4.5"
   }
 }

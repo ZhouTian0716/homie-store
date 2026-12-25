@@ -1,5 +1,18 @@
 /**
- * Where the API is. `pnpm dev` serves it on port 3000. Deployed sites have no API address yet:
- * it will come from runtime config (Tech Stack §3.8).
+ * Settings that differ per environment. index.html loads them from /config.js before the app
+ * starts, so the same build works everywhere. Public: never put secrets here.
+ * Local values: public/config.js. Deployed values: infra/lib/web-stack.ts.
  */
-export const apiUrl: string = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+interface HomieConfig {
+  apiUrl: string;
+  /** Shows the API demo at /<language>/demo. */
+  demoPage: boolean;
+}
+
+declare global {
+  interface Window {
+    homieConfig: HomieConfig;
+  }
+}
+
+export const { apiUrl, demoPage } = window.homieConfig;

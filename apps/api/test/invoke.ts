@@ -44,5 +44,5 @@ export async function invoke(
   };
   const handler = configure<APIGatewayProxyEventV2, Result>({ app });
   const result = (await handler(event, {} as Context, () => {})) as Result;
-  return { ...result, json: JSON.parse(result.body) as unknown };
+  return { ...result, json: result.body ? (JSON.parse(result.body) as unknown) : undefined };
 }

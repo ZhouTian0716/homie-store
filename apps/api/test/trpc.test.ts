@@ -1,14 +1,10 @@
-import express from "express";
+import { expect } from "@playwright/test";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import express from "express";
 import { app } from "../src/app.js";
 import { createContext, publicProcedure, router } from "../src/trpc/init.js";
+import { test } from "./console.js";
 import { invoke } from "./invoke.js";
-
-beforeEach(() => {
-  vi.spyOn(console, "log").mockImplementation(() => {});
-});
-afterEach(() => vi.restoreAllMocks());
 
 function post(path: string, input: unknown) {
   const body = JSON.stringify(input);
@@ -18,8 +14,8 @@ function post(path: string, input: unknown) {
   });
 }
 
-describe("tRPC", () => {
-  it("answers a query, and the REST route returns the same item", async () => {
+test.describe("tRPC", () => {
+  test("answers a query, and the REST route returns the same item", async () => {
     const trpc = await invoke(app, "GET", "/v1/trpc/demo.get");
     const rest = await invoke(app, "GET", "/v1/demo/demo-data");
     expect(trpc.statusCode).toBe(200);
@@ -27,12 +23,12 @@ describe("tRPC", () => {
     expect(trpc.json).toEqual({ result: { data: rest.json } });
   });
 
-  it("runs a mutation", async () => {
+  test("runs a mutation", async () => {
     const res = await post("/v1/trpc/demo.quote", { quantity: 3 });
     expect(res.json).toEqual({ result: { data: { quantity: 3, total: 369 } } });
   });
 
-  it("rejects input that breaks the shared schema", async () => {
+  test("rejects input that breaks the shared schema", async () => {
     const res = await post("/v1/trpc/demo.quote", { quantity: 0 });
     expect(res.statusCode).toBe(400);
     expect(res.json).toMatchObject({
@@ -43,7 +39,7 @@ describe("tRPC", () => {
     });
   });
 
-  it("hides unexpected errors from the caller", async () => {
+  test("hides unexpected errors from the caller", async () => {
     const failing = express();
     const failingRouter = router({
       boom: publicProcedure.query(() => {

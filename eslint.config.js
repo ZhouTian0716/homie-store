@@ -6,7 +6,14 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["**/dist", "**/cdk.out", "**/coverage", "**/node_modules"]),
+  globalIgnores([
+    "**/dist",
+    "**/cdk.out",
+    "**/coverage",
+    "**/node_modules",
+    "**/test-results",
+    "**/playwright-report",
+  ]),
   {
     files: ["**/*.{js,mjs,cjs,ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
@@ -14,6 +21,10 @@ export default defineConfig([
   {
     files: ["apps/web/src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ["apps/web/public/**/*.js"],
     languageOptions: { globals: globals.browser },
   },
   {

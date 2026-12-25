@@ -1,26 +1,18 @@
+import { expect } from "@playwright/test";
 import express from "express";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
 import { handler } from "../src/lambda.js";
 import { AppError } from "../src/lib/app-error.js";
 import { errorHandler } from "../src/middleware/errors.js";
+import { test } from "./console.js";
 import { invoke } from "./invoke.js";
 
-const log = vi.spyOn(console, "log");
-const logError = vi.spyOn(console, "error");
-
-beforeEach(() => {
-  log.mockImplementation(() => {});
-  logError.mockImplementation(() => {});
-});
-afterEach(() => vi.clearAllMocks());
-
-describe("API", () => {
-  it("exports a Lambda handler", () => {
-    expect(handler).toBeTypeOf("function");
+test.describe("API", () => {
+  test("exports a Lambda handler", () => {
+    expect(typeof handler).toBe("function");
   });
 
-  it("answers the health check and is never cached", async () => {
+  test("answers the health check and is never cached", async () => {
     const res = await invoke(app, "GET", "/v1/health");
     expect(res.statusCode).toBe(200);
     expect(res.json).toEqual({ status: "ok" });
@@ -28,13 +20,18 @@ describe("API", () => {
     expect(res.headers).not.toHaveProperty("x-powered-by");
   });
 
-  it("returns the standard error shape for unknown routes", async () => {
+  test("returns the standard error shape for unknown routes", async () => {
     const res = await invoke(app, "GET", "/nope");
     expect(res.statusCode).toBe(404);
     expect(res.json).toEqual({ error: { code: "NOT_FOUND", message: "Route not found" } });
   });
 
-  it("rejects malformed JSON with a 400", async () => {
+  test("accepts the browser's CORS preflight for tRPC calls", async () => {
+    const res = await invoke(app, "OPTIONS", "/v1/trpc/demo.quote");
+    expect(res.statusCode).toBe(204);
+  });
+
+  test("rejects malformed JSON with a 400", async () => {
     const res = await invoke(app, "POST", "/v1/health", {
       body: "{oops",
       headers: { "content-type": "application/json", "content-length": "5" },
@@ -43,13 +40,13 @@ describe("API", () => {
     expect(res.json).toMatchObject({ error: { code: "BAD_REQUEST" } });
   });
 
-  it("logs the request without tokens or query strings", async () => {
+  test("logs the request without tokens or query strings", async ({ logged }) => {
     await invoke(app, "GET", "/v1/health", {
       headers: { authorization: "Bearer secret-token" },
       query: "email=someone@example.com",
     });
-    await vi.waitFor(() => expect(log).toHaveBeenCalledOnce());
-    const line = String(log.mock.calls[0]?.[0]);
+    await expect.poll(() => logged.log.length).toBe(1);
+    const line = logged.log[0] ?? "";
     expect(JSON.parse(line)).toMatchObject({
       requestId: "request-1",
       method: "GET",
@@ -60,7 +57,7 @@ describe("API", () => {
   });
 });
 
-describe("errorHandler", () => {
+test.describe("errorHandler", () => {
   const failing = express();
   failing.get("/unexpected", () => {
     throw new Error("db password is hunter2");
@@ -70,16 +67,16 @@ describe("errorHandler", () => {
   });
   failing.use(errorHandler);
 
-  it("hides unexpected errors from the caller but logs them", async () => {
+  test("hides unexpected errors from the caller but logs them", async ({ logged }) => {
     const res = await invoke(failing, "GET", "/unexpected");
     expect(res.statusCode).toBe(500);
     expect(res.json).toEqual({
       error: { code: "INTERNAL_ERROR", message: "Internal server error" },
     });
-    expect(String(logError.mock.calls[0]?.[0])).toContain("hunter2");
+    expect(logged.error[0]).toContain("hunter2");
   });
 
-  it("returns AppError details", async () => {
+  test("returns AppError details", async () => {
     const res = await invoke(failing, "GET", "/expected");
     expect(res.statusCode).toBe(409);
     expect(res.json).toEqual({

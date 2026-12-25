@@ -15,15 +15,6 @@ if (!isEnvName(envName)) {
 const awsEnv = { account: process.env.CDK_DEFAULT_ACCOUNT, region };
 const webDistPath = resolve(__dirname, "../../apps/web/dist");
 
-const web = new WebStack(app, `HomieStore-${envName}-Web`, {
-  env: awsEnv,
-  envName,
-  webDistPath,
-  description: `homie-store storefront website (${envName})`,
-});
-Tags.of(web).add("env", envName);
-Tags.of(web).add("stage", "1");
-
 const api = new ApiStack(app, `HomieStore-${envName}-Api`, {
   env: awsEnv,
   envName,
@@ -31,6 +22,16 @@ const api = new ApiStack(app, `HomieStore-${envName}-Api`, {
 });
 Tags.of(api).add("env", envName);
 Tags.of(api).add("stage", "1");
+
+const web = new WebStack(app, `HomieStore-${envName}-Web`, {
+  env: awsEnv,
+  envName,
+  webDistPath,
+  apiUrl: api.httpApi.apiEndpoint,
+  description: `homie-store storefront website (${envName})`,
+});
+Tags.of(web).add("env", envName);
+Tags.of(web).add("stage", "1");
 
 // Shared by all environments; deployed once by hand (see the stack's comment).
 new GithubOidcStack(app, "HomieStore-GithubOidc", {

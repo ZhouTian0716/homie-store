@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, RemovalPolicy } from "aws-cdk-lib";
+import { CfnOutput, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -14,6 +14,8 @@ export interface StoreSiteProps {
   readonly storeId: string;
   /** Folder with the built web app (`apps/web/dist`). */
   readonly webDistPath: string;
+  /** Settings for the web app, uploaded as `/config.js`. Public: no secrets. */
+  readonly webConfig: Record<string, unknown>;
   /** Keep the bucket when the stack is deleted (prod). Dev buckets are emptied and removed. */
   readonly retain: boolean;
 }
@@ -85,7 +87,13 @@ export class StoreSite extends Construct {
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
     });
 
-    const source = s3deploy.Source.asset(props.webDistPath);
+    const source = s3deploy.Source.asset(props.webDistPath, {
+      exclude: ["config.js"], // The local settings; replaced below.
+    });
+    const webConfig = s3deploy.Source.data(
+      "config.js",
+      `window.homieConfig = ${Stack.of(this).toJsonString(props.webConfig)};\n`
+    );
 
     // Hashed build files never change: cache for a year.
     const deployAssets = new s3deploy.BucketDeployment(this, "DeployAssets", {
@@ -104,7 +112,7 @@ export class StoreSite extends Construct {
 
     // index.html and other unhashed files: always re-checked, then the CDN cache is cleared.
     const deployRoot = new s3deploy.BucketDeployment(this, "DeployRoot", {
-      sources: [source],
+      sources: [source, webConfig],
       destinationBucket: this.bucket,
       exclude: ["assets/*"],
       cacheControl: [s3deploy.CacheControl.noCache()],

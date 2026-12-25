@@ -2,6 +2,8 @@ pnpm-lock.yaml
 **/dist
 **/cdk.out
 **/coverage
+**/test-results
+**/playwright-report
 # Planning docs are edited by hand
 Business/
 Tech/

@@ -3,6 +3,7 @@ import express from "express";
 import { logError } from "./lib/log-error.js";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
 import { noStore } from "./middleware/no-store.js";
+import { preflight } from "./middleware/preflight.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { demoRouter } from "./modules/demo/routes.js";
 import { healthRouter } from "./modules/health/routes.js";
@@ -15,6 +16,7 @@ export const app = express();
 app.disable("x-powered-by");
 app.use(requestLogger);
 app.use(noStore);
+app.use(preflight);
 app.use(express.json({ limit: "6mb" }));
 
 const v1 = express.Router();

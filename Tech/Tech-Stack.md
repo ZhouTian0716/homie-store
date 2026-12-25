@@ -24,7 +24,7 @@
 | Payments (Stage 2, designed now) | **Stripe** (AU; US later), **WeChat Pay + Alipay** (CN) | Behind one `PaymentProvider` interface |
 | CI/CD | **GitHub Actions** + AWS OIDC | No long-lived AWS keys in GitHub |
 | Validation | **Zod 4** | Each schema is written once in `packages/shared` and used by the forms, the API and the TypeScript types |
-| Testing | **Vitest**; Supertest for the API; Playwright (later) | |
+| Testing | **Playwright** for everything | Unit tests next to the code (no browser); end-to-end tests in `e2e/` against the real web app and API |
 | Lint/format | ESLint 10 (flat config) + typescript-eslint + Prettier | TypeScript is pinned to **6.0.x**: typescript-eslint does not support TS 7 yet |
 | Runtime | **Node.js 22.x** (Lambda `nodejs22.x`; `.nvmrc` locally and in CI) | Move to the next LTS when Lambda supports it |
 | Region | **ap-southeast-2** (Sydney) | ACM certs for CloudFront in `us-east-1` |
@@ -386,6 +386,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | D15 | Pricing mode per market: manual or converted by admin-set rate, manual overrides | Business Plan Q11; predictable prices; no outside service | Manual only; live exchange-rate feed |
 | D16 | Buying options set per store **and** market | All on for the MVP, but any can be turned off for one market if its rules need it (Q12) | Per store only |
 | D17 | tRPC for our own API; REST only for webhooks, health checks and outside callers | One Zod schema and automatic types from API to web; TypeScript finds breaking changes; React Query support | REST with hand-written types; REST + OpenAPI code generation; GraphQL |
+| D18 | Playwright as the only test tool | One tool for browser, API and unit tests; end-to-end tests use a real browser and API instead of simulated ones | Vitest + Testing Library for unit and component tests, Playwright for end-to-end only |
 
 ---
 

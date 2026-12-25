@@ -1,6 +1,6 @@
+import { expect, test } from "@playwright/test";
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, expect, it } from "vitest";
 import { ApiStack } from "../lib/api-stack";
 import type { EnvName } from "../lib/config";
 
@@ -14,8 +14,8 @@ function synth(envName: EnvName) {
   return Template.fromStack(stack);
 }
 
-describe("ApiStack", () => {
-  it("sends every request to one Node 22 Lambda", () => {
+test.describe("ApiStack", () => {
+  test("sends every request to one Node 22 Lambda", () => {
     const template = synth("dev");
     template.resourceCountIs("AWS::Lambda::Function", 1);
     template.hasResourceProperties("AWS::Lambda::Function", { Runtime: "nodejs22.x" });
@@ -26,7 +26,7 @@ describe("ApiStack", () => {
     });
   });
 
-  it("allows only our own sites to call it from a browser", () => {
+  test("allows only our own sites to call it from a browser", () => {
     synth("dev").hasResourceProperties("AWS::ApiGatewayV2::Api", {
       CorsConfiguration: Match.objectLike({
         AllowOrigins: ["https://d368pbbt06kv8d.cloudfront.net", "http://localhost:5173"],
@@ -39,7 +39,7 @@ describe("ApiStack", () => {
     });
   });
 
-  it("expires logs, and keeps the prod log group if the stack is deleted", () => {
+  test("expires logs, and keeps the prod log group if the stack is deleted", () => {
     const dev = synth("dev").findResources("AWS::Logs::LogGroup");
     const prod = synth("prod").findResources("AWS::Logs::LogGroup");
     expect(Object.values(dev)[0]).toMatchObject({

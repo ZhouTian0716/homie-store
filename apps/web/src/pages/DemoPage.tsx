@@ -8,7 +8,7 @@ import { toast } from "react-toastify";
 import { http } from "../lib/http";
 import { trpc } from "../lib/trpc";
 
-/** Development only (see AppRoutes): shows how the web app talks to the API. */
+/** Local and dev site only (`demoPage` in config.js): shows how the web app talks to the API. */
 export function DemoPage() {
   const { t } = useTranslation();
   return (

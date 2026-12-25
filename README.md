@@ -6,7 +6,7 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 - Architecture and decisions: [Tech stack](Tech/Tech-Stack.md)
 - What has been done so far: [Progress notes](Progress-Notes/)
 
-**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check and a demo) are in place. There is no database or login yet. The web app calls the API only on the development-only demo page.
+**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check and a demo) are in place. There is no database or login yet. The web app calls the API only on the demo page (local and dev site).
 
 | Environment | URL                                     | Deployed by                                             |
 | ----------- | --------------------------------------- | ------------------------------------------------------- |
@@ -19,7 +19,7 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 
 | Tool        | Version                                     | Notes                                                                                        |
 | ----------- | ------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Node.js     | 22 (from `.nvmrc`)                          | `nvm use` in the repo root. Vite 8 and Vitest 5 do not run on Node 18.                       |
+| Node.js     | 22 (from `.nvmrc`)                          | `nvm use` in the repo root. Vite 8 does not run on Node 18.                                  |
 | pnpm        | Pinned in `package.json` (`packageManager`) | Installed by Corepack. Don't install pnpm globally.                                          |
 | AWS CLI v2  | Any recent                                  | Only for deploys. Credentials for the target account, region `ap-southeast-2`.               |
 | AWS CDK CLI | —                                           | Not needed globally: the repo uses its own copy (`pnpm --filter @homie/infra exec cdk ...`). |
@@ -30,6 +30,7 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 nvm use               # Node 22
 corepack enable       # lets Corepack provide the pinned pnpm
 pnpm install
+pnpm exec playwright install chromium   # test browser, once per Playwright version
 pnpm dev              # web: http://localhost:5173, API: http://localhost:3000/v1/health
 ```
 
@@ -57,6 +58,7 @@ apps/
 packages/
   shared/             Code shared by web, API and infra (locale list and helpers for now)
   config/             Shared tsconfig presets (base, react, node)
+e2e/                  End-to-end tests: web/ (browser) and api/ (HTTP requests)
 infra/                AWS CDK app
   bin/app.ts          Entry point: picks the environment from `-c env=dev|prod`
   lib/web-stack.ts    Storefront websites
@@ -69,7 +71,7 @@ Business/ Tech/       Planning documents (edited by hand; Prettier ignores them)
 Progress-Notes/       One note per round of work
 ```
 
-Packages are named `@homie/<name>`. Workspace packages export TypeScript source directly (no build step); Vite, Vitest and tsx compile it.
+Packages are named `@homie/<name>`. Workspace packages export TypeScript source directly (no build step); Vite, Playwright and tsx compile it.
 
 ## 4. Everyday commands
 
@@ -80,14 +82,16 @@ Run from the repo root.
 | `pnpm dev`                          | Web app (<http://localhost:5173>) and API (<http://localhost:3000>) with hot reload  |
 | `pnpm lint`                         | ESLint over the whole repo                                                           |
 | `pnpm typecheck`                    | `tsc --noEmit` in every package                                                      |
-| `pnpm test`                         | Vitest in every package                                                              |
+| `pnpm test`                         | All tests: unit, then end-to-end                                                     |
+| `pnpm test:unit`                    | Logic, API and CDK tests. No browser or servers                                      |
+| `pnpm test:e2e`                     | Real browser and API. Starts both, or reuses a running `pnpm dev`                    |
 | `pnpm check:locales`                | Fails if a language is missing (or has extra) translation keys compared with English |
 | `pnpm format` / `pnpm format:check` | Prettier write / check                                                               |
 | `pnpm build`                        | Build every package that has a build (currently the web app → `apps/web/dist`)       |
 | `pnpm synth`                        | Build the web app, then synthesise the CDK app for `dev`                             |
 | `pnpm deploy:dev`                   | Build the web app and deploy the `dev` website and API                               |
 
-Run one package's script with a filter, for example `pnpm --filter @homie/web test`.
+Run one package's script with a filter, for example `pnpm --filter @homie/web build`.
 
 **Before pushing**, run what CI runs:
 
@@ -128,7 +132,7 @@ The brand name, wordmark and the demo notice switch are in [apps/web/src/config/
 
 ### Calling the API: one Zod schema, end to end
 
-Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example. That page exists only in development.
+Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example. It is also on the dev site, but not on prod.
 
 1. **Schema:** [packages/shared/src/schemas/demo.ts](packages/shared/src/schemas/demo.ts). TypeScript types come from it with `z.infer`, so never write the same shape by hand.
 2. **API:** a tRPC router in `src/modules/<area>/trpc.ts` uses the schema for `.input()` and `.output()`. Register it in [apps/api/src/trpc/router.ts](apps/api/src/trpc/router.ts).
@@ -138,7 +142,20 @@ Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example
 - **axios (`lib/http.ts`)** is for everything else, such as REST routes and S3 uploads. Its responses are untyped, so check them with a schema: `schema.parse(response.data)`.
 - Always call both through React Query (`useQuery`, `useMutation`).
 - The web app imports only the `AppRouter` **type** from `@homie/api`, never server code.
-- The deployed websites don't know the API address yet. That needs runtime config first.
+- The API address comes from `/config.js`, loaded before the app starts. `pnpm dev` uses [apps/web/public/config.js](apps/web/public/config.js); on AWS, CDK writes one per environment ([infra/lib/web-stack.ts](infra/lib/web-stack.ts)). It is public, so no secrets.
+
+### Tests (Playwright)
+
+| Kind       | Where                                                       | Use it for                                             |
+| ---------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| Unit       | `*.test.ts` next to the code, `apps/api/test`, `infra/test` | Logic, schemas, API error handling, AWS resources      |
+| End-to-end | `e2e/web/*.spec.ts`, `e2e/api/*.spec.ts`                    | What a user does in the browser, and real API requests |
+
+- Import `test` and `expect` from `@playwright/test`. It is installed once at the repo root, so don't add it to each package. API tests import `test` from `apps/api/test/console.ts`, which collects the logs.
+- Run some of the tests: `pnpm test:unit infra` or `pnpm test:e2e demo`.
+- Watch and debug in a window: `pnpm test:e2e --ui`.
+- Find elements the way a user does: `getByRole`, `getByLabel`, `getByText`.
+- When a CI test fails, download `playwright-report` from the workflow run.
 
 ## 6. Infrastructure (AWS CDK)
 
@@ -241,10 +258,11 @@ These are manual deploys. CI only deploys `main` to `dev`. To deploy the new env
 
 | Problem                                               | Fix                                                                                                                                              |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Unsupported engine` or Vite/Vitest syntax errors     | You are on Node 18. Run `nvm use`.                                                                                                               |
+| `Unsupported engine` or Vite syntax errors            | You are on Node 18. Run `nvm use`.                                                                                                               |
 | "This project is configured to use yarn"              | A parent folder pins yarn. Use `corepack pnpm <command>`.                                                                                        |
 | `No web build found at .../apps/web/dist`             | Build first: `pnpm --filter @homie/web build` (or use `pnpm synth` / `pnpm deploy:dev`).                                                         |
 | Install fails because a package is "too new"          | pnpm's one-day release wait. Allow a slightly older version in the range (see §8).                                                               |
+| `Executable doesn't exist` when running tests         | The test browser is missing or outdated. Run `pnpm exec playwright install chromium`.                                                            |
 | `ERR_PNPM_IGNORED_BUILDS`                             | A new dependency wants to run an install script. Review it, then add it to `allowBuilds` if needed.                                              |
 | Deploy fails with an "assume role" or bootstrap error | Check AWS credentials and region (`aws sts get-caller-identity`) and that the account is bootstrapped.                                           |
 | The site still shows the old version after a deploy   | `index.html` isn't cached and each deploy clears the CDN cache, so hard-refresh the page. If it persists, check the stack deployed successfully. |

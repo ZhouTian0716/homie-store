@@ -10,8 +10,7 @@
     "deploy:dev": "cdk deploy -c env=dev \"HomieStore-dev-*\"",
     "deploy:prod": "cdk deploy -c env=prod \"HomieStore-prod-*\"",
     "deploy:github-oidc": "cdk deploy -c env=dev HomieStore-GithubOidc",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.279.0",
@@ -23,7 +22,6 @@
     "aws-cdk": "^2.1151.0",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "typescript": "~6.0.3"
   }
 }

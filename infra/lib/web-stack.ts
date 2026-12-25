@@ -6,6 +6,7 @@ import { StoreSite } from "./constructs/store-site";
 export interface WebStackProps extends StackProps {
   readonly envName: EnvName;
   readonly webDistPath: string;
+  readonly apiUrl: string;
 }
 
 /** Storefront websites. `jewellery` now; another storefront = one more StoreSite. */
@@ -20,6 +21,8 @@ export class WebStack extends Stack {
       webDistPath: props.webDistPath,
       retain: props.envName === "prod",
       envName: props.envName,
+      // Read by apps/web/src/config/api.ts.
+      webConfig: { apiUrl: props.apiUrl, demoPage: props.envName === "dev" },
     });
   }
 }
