@@ -28,10 +28,10 @@ export function HomePage() {
       <Box
         component="section"
         sx={(theme) => {
-          const palette = (theme.vars ?? theme).palette;
+          const { palette } = theme.vars;
           return {
             py: { xs: 10, md: 16 },
-            background: `radial-gradient(ellipse at 70% 20%, rgba(201, 165, 107, 0.22), transparent 60%),
+            background: `radial-gradient(ellipse at 70% 20%, rgba(${palette.secondary.mainChannel} / 0.22), transparent 60%),
             linear-gradient(180deg, ${palette.background.paper}, ${palette.background.default})`,
           };
         }}
@@ -87,13 +87,12 @@ export function HomePage() {
           {ranges.map(({ key, Icon }) => (
             <Card key={key} variant="outlined" sx={{ height: "100%", bgcolor: "background.paper" }}>
               <Box
-                sx={{
+                sx={({ vars }) => ({
                   aspectRatio: "4 / 5",
                   display: "grid",
                   placeItems: "center",
-                  background:
-                    "linear-gradient(160deg, rgba(201, 165, 107, 0.18), rgba(201, 165, 107, 0.04))",
-                }}
+                  background: `linear-gradient(160deg, rgba(${vars.palette.secondary.mainChannel} / 0.18), rgba(${vars.palette.secondary.mainChannel} / 0.04))`,
+                })}
               >
                 <Icon sx={{ fontSize: 56, color: "secondary.main" }} />
               </Box>

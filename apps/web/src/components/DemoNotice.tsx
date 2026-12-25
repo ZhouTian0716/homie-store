@@ -8,7 +8,10 @@ export function DemoNotice() {
   if (!brand.demoMode) return null;
 
   return (
-    <Box role="note" sx={{ bgcolor: "secondary.main", color: "common.white", py: 0.75, px: 2 }}>
+    <Box
+      role="note"
+      sx={{ bgcolor: "secondary.main", color: "secondary.contrastText", py: 0.75, px: 2 }}
+    >
       <Typography variant="body2" align="center" sx={{ fontSize: 13, letterSpacing: "0.02em" }}>
         {t("demoNotice")}
       </Typography>
