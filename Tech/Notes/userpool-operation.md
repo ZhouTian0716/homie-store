@@ -12,7 +12,7 @@ All accounts live in one **Amazon Cognito user pool** per environment. This note
 2. Open **Cognito → User pools**.
 3. Open the pool whose ID matches the `UserPoolId` output of the `HomieStore-dev-Auth` stack (**CloudFormation → Stacks → HomieStore-dev-Auth → Outputs**).
 
-Prod has no user pool yet, so it has no sign-in or admin portal. See "Turn on sign-in for prod" below.
+Dev and prod each have their own user pool: accounts and admins are separate, so sign up and add yourself to `admin` in each one.
 
 ## Make someone an admin
 
@@ -61,10 +61,6 @@ aws cognito-idp admin-set-user-mfa-preference --region ap-southeast-2 \
 - Protect the AWS console logins with MFA: anyone who can edit the user pool can make themselves an admin.
 - **Don't change how people sign in** (`signInAliases`, `signInCaseSensitive`, required attributes in `infra/lib/auth-stack.ts`) once there are real users. AWS replaces the pool, and all accounts are lost.
 - Deleting the `HomieStore-dev-Auth` stack deletes all dev accounts. Prod is set up to keep them.
-
-## Turn on sign-in for prod
-
-After testing on dev, remove the `envName === "prod"` check around `AuthStack` in `infra/bin/app.ts` and deploy prod. Public sign-up goes live at the same time. Prod has its own user pool, so everyone signs up again there and admins are added again.
 
 ## How it works
 

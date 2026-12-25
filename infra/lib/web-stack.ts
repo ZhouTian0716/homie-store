@@ -30,6 +30,7 @@ export class WebStack extends Stack {
       webConfig: {
         apiUrl: props.apiUrl,
         demoPage: props.envName === "dev",
+        demoNotice: props.envName !== "prod",
         auth: props.auth,
         userMediaUrl: props.userMediaUrl,
       },

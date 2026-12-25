@@ -294,7 +294,7 @@ Two buckets per environment:
 - MUI v6+ with a theme built from Store config; `@mui/icons-material`.
 - React Router (data routers); TanStack Query for server state (query keys include market + locale); React Hook Form + Zod for forms.
 - API calls go through the tRPC client (`apps/web/src/lib/trpc.ts`) with TanStack Query. The client will add the store/market/locale headers automatically. axios (`src/lib/http.ts`) is for REST routes, S3 uploads and other services.
-- Admin area under `/admin-portal/*` (`apps/web/src/admin`): a lazy-loaded route bundle, English only. Guarded by the `admin` group, in the page and in the API. Stock items are dummy data. Off on prod until sign-in is tested on dev.
+- Admin area under `/admin-portal/*` (`apps/web/src/admin`): a lazy-loaded route bundle, English only. Guarded by the `admin` group, in the page and in the API. Stock items are dummy data.
 
 #### Internationalisation (i18n)
 

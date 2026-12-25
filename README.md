@@ -46,7 +46,7 @@ apps/
     src/pages/        Pages (home, not found)
     src/locales/      Translation files: en/, zh-CN/
     src/theme/        MUI theme (light/dark colour schemes, fonts, MUI locale packs)
-    src/config/       Brand name and demo mode
+    src/config/       Brand name and per-environment settings
     scripts/          check-locales.mjs
   api/                Express API: runs locally and on AWS Lambda
     src/app.ts        The Express app: middleware and routes
@@ -119,7 +119,7 @@ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:loca
 
 ### Brand
 
-The brand name, wordmark and the demo notice switch are in [apps/web/src/config/brand.ts](apps/web/src/config/brand.ts). Don't hard-code the brand anywhere else.
+The brand name and wordmark are in [apps/web/src/config/brand.ts](apps/web/src/config/brand.ts). Don't hard-code the brand anywhere else. The "Preview site" notice shows everywhere except prod (`demoNotice` in [infra/lib/web-stack.ts](infra/lib/web-stack.ts)).
 
 ### API (`apps/api`)
 
@@ -179,8 +179,8 @@ Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example
 - **`HomieStore-<env>-Api`**: an API Gateway HTTP API that sends every request to one Lambda running `apps/api`. Express does the routing, so new routes need no infrastructure change. CDK bundles the code itself; there is no separate API build step.
   - Browsers may call it only from the sites listed in `webOrigins` in [infra/lib/config.ts](infra/lib/config.ts).
   - Logs are kept for 30 days.
-- **`HomieStore-<env>-Auth`** (not on prod yet): the Cognito user pool, its `admin` group and the web app client.
-- **`HomieStore-<env>-Media`** (not on prod yet): the bucket for users' files. Only profile pictures are public.
+- **`HomieStore-<env>-Auth`**: the Cognito user pool, its `admin` group and the web app client.
+- **`HomieStore-<env>-Media`**: the bucket for users' files. Only profile pictures are public.
 - **`HomieStore-GithubOidc`** is account-wide and deployed once by hand (see §7).
 - The web app must be built before synth or deploy. CDK stops with a clear error if `apps/web/dist` is missing. The root `pnpm synth` and `pnpm deploy:dev` scripts build it first.
 - The account must be CDK-bootstrapped once per region (already done for the current account): `pnpm --filter @homie/infra exec cdk bootstrap aws://<account-id>/ap-southeast-2`.

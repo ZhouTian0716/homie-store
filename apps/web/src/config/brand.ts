@@ -5,6 +5,4 @@
 export const brand = {
   name: "Homie Store",
   wordmark: "HOMIE",
-  /** Shown on every page until the real launch (Business Plan §5.1 "Demo notice"). */
-  demoMode: true,
 } as const;
