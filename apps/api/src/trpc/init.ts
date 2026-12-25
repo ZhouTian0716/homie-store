@@ -1,10 +1,16 @@
-import { initTRPC } from "@trpc/server";
+import { initTRPC, TRPCError } from "@trpc/server";
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
 import { z } from "zod";
+import { getUser, isStillSignedIn } from "../lib/auth.js";
 
-/** Available to every procedure as `ctx`. The signed-in user goes here once there is a login. */
-export function createContext({ res }: CreateExpressContextOptions) {
-  return { requestId: res.locals.requestId as string };
+/** Available to every procedure as `ctx`. */
+export function createContext({ req, res }: CreateExpressContextOptions) {
+  const [scheme, token] = req.get("Authorization")?.split(" ") ?? [];
+  return {
+    requestId: res.locals.requestId as string,
+    /** Not checked yet: only `customerProcedure` and `adminProcedure` do that. */
+    accessToken: scheme === "Bearer" ? token : undefined,
+  };
 }
 
 const t = initTRPC.context<typeof createContext>().create({
@@ -27,4 +33,25 @@ const t = initTRPC.context<typeof createContext>().create({
 });
 
 export const router = t.router;
+
+/** Anyone, signed in or not. */
 export const publicProcedure = t.procedure;
+
+/** Any signed-in user. Adds `ctx.user`. */
+export const customerProcedure = t.procedure.use(async ({ ctx, next }) => {
+  const { accessToken } = ctx;
+  const user = accessToken ? await getUser(accessToken) : null;
+  if (!accessToken || !user) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in first" });
+  }
+  return next({ ctx: { user, accessToken } });
+});
+
+/** Members of the Cognito `admin` group. */
+export const adminProcedure = customerProcedure.use(async ({ ctx, next }) => {
+  if (!ctx.user.isAdmin) throw new TRPCError({ code: "FORBIDDEN", message: "Admins only" });
+  if (!(await isStillSignedIn(ctx.accessToken))) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "Sign in again" });
+  }
+  return next();
+});

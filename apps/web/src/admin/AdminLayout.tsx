@@ -18,9 +18,10 @@ import {
 import { ThemeProvider } from "@mui/material/styles";
 import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link as RouterLink, Outlet, useLocation } from "react-router";
+import { Link as RouterLink, Outlet, useLocation, useNavigate } from "react-router";
 import { ThemeModeToggle } from "../components/ThemeModeToggle";
 import { brand } from "../config/brand";
+import { logOut } from "../lib/auth";
 import { createAppTheme } from "../theme/theme";
 import { adminNav, adminRoot } from "./adminNav";
 
@@ -30,6 +31,7 @@ const theme = createAppTheme(DEFAULT_LOCALE);
 /** Sidebar, top bar and main area. On small screens the sidebar opens from a menu button. */
 export function AdminLayout() {
   const { i18n } = useTranslation();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Shared components are translated: keep them in English here, whatever the storefront used.
@@ -80,8 +82,15 @@ export function AdminLayout() {
               </IconButton>
               <Box sx={{ flexGrow: 1 }} />
               <ThemeModeToggle />
-              {/* Only leaves the portal for now: there is no sign-in to end until Cognito is added. */}
-              <Button component={RouterLink} to="/" color="inherit" startIcon={<LogoutOutlined />}>
+              <Button
+                color="inherit"
+                startIcon={<LogoutOutlined />}
+                onClick={() => {
+                  // Leave first: otherwise the portal sends signed-out visitors to the sign-in page.
+                  void navigate("/");
+                  void logOut();
+                }}
+              >
                 Log out
               </Button>
             </Toolbar>

@@ -1,5 +1,6 @@
 import { Stack, type StackProps } from "aws-cdk-lib";
 import type { Construct } from "constructs";
+import type { AuthConfig } from "./auth-stack";
 import type { EnvName } from "./config";
 import { StoreSite } from "./constructs/store-site";
 
@@ -7,6 +8,10 @@ export interface WebStackProps extends StackProps {
   readonly envName: EnvName;
   readonly webDistPath: string;
   readonly apiUrl: string;
+  /** Without it, the site has no sign-in and no admin portal. */
+  readonly auth?: AuthConfig;
+  /** Address of the user media bucket. Profile pictures load from here. */
+  readonly userMediaUrl?: string;
 }
 
 /** Storefront websites. `jewellery` now; another storefront = one more StoreSite. */
@@ -22,7 +27,12 @@ export class WebStack extends Stack {
       retain: props.envName === "prod",
       envName: props.envName,
       // Read by apps/web/src/config/api.ts.
-      webConfig: { apiUrl: props.apiUrl, demoPage: props.envName === "dev" },
+      webConfig: {
+        apiUrl: props.apiUrl,
+        demoPage: props.envName === "dev",
+        auth: props.auth,
+        userMediaUrl: props.userMediaUrl,
+      },
     });
   }
 }

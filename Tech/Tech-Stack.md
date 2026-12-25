@@ -237,7 +237,7 @@ Conventions:
 - Variants have optional `weightGrams` and dimensions (for Stage 4 shipping).
 - **Supplier data is private.** Public product responses are built from an allow-list of fields, so `supplierId` and supplier details can never leak to buyers. A test checks this.
 - A variant price may be absent for a market, meaning "price on request" (wholesale).
-- **Custom design attachments** go to a private `uploads/requests/` prefix in the media bucket. They are never served by the public media CloudFront distribution: admins view them through short-lived signed URLs. Uploads that are never attached to a request are deleted by an S3 lifecycle rule after 1 day.
+- **Custom design attachments** go to `users/<sub>/requests/<requestId>/` in the private user media bucket (§3.5). They are never served by the public media CloudFront distribution: admins view them through short-lived signed URLs. Uploads that are never attached to a request are deleted by an S3 lifecycle rule after 1 day.
 - **Price resolution** happens on the server only (`products/pricing.ts`): manual market price if set → else base price × market rate, then rounded → else "on request". The web app never converts. Responses say which was used, and orders (Stage 2) will snapshot the price and rate.
 - **Search and filters (Business Plan Q4, Q5, Q6): built in, no search service.** The catalogue is small (about 20 categories, a few hundred products, several variants each), so the `search` module keeps a compact **catalogue snapshot** per store + market + locale in Lambda memory. It is built from one DynamoDB query, cached for 60 seconds, and dropped when a `product.published`/`product.updated` event arrives. From that snapshot:
   - **Keyword search:** normalised text (lower case, accents removed, full-width → half-width) over name, description, category names, attribute and option labels, and SKUs, in the active language plus English. Chinese uses **substring and 2-character n-gram matching**, which works well at this size without a word-splitting engine. Results are ranked by field (name > category/options > description).
@@ -249,17 +249,38 @@ Conventions:
 ### 3.4 Auth (Cognito)
 
 - One User Pool shared by all storefronts and markets. Sign-in with email; self sign-up on; email verification required.
-- Groups: `admin` (added manually). Customers have no group. Stage 1 admins: every starting team member (Jam, her China partner, Joe; Business Plan Q7), created by a one-off script.
+- Groups: `admin`, added by hand in the Cognito console ([userpool-operation.md](Notes/userpool-operation.md)). Customers have no group. Stage 1 admins: every starting team member (Jam, her China partner, Joe; Business Plan Q7).
+- **User details live in Cognito, the source of truth** (D20): given and family name (required by our form), phone, gender and address (optional), under Cognito's standard attribute names. Users edit them in "My account". The Zod schema and the conversion to and from Cognito are in `packages/shared/src/schemas/user-profile.ts`. `picture` holds the path of the file in the user media bucket (§3.5), not a link: signed links expire.
+- **Everything else points to the user by `sub`**, Cognito's permanent user ID: carts, requests and orders store the `sub`, never the email. When we need the person's details, the API looks them up in Cognito by `sub`. Orders also copy the name, phone and address used, so later profile edits don't change old orders.
 - **What guests can submit (Business Plan Q2):** guests can browse, use the cart and **send quote requests** (email required) without an account. Custom design requests (they upload images) and orders (Stage 2) need a signed-in customer. A guest quote is linked to the customer if they later sign up with the same verified email. The web app keeps the cart and any half-filled form in `localStorage` through sign-up, email verification and sign-in, then returns the user to where they were.
 - **Later (Q14):** email sign-in first. Phone-number sign-in for China is added later; the user ID stays the same.
 - An app client for the web (no secret, SRP auth). Hosted UI is not used; MUI forms call Amplify Auth instead, so all sign-in screens are translated by our own i18n.
-- Cognito's own verification/reset emails: Stage 1 uses a **custom message Lambda trigger** to send them in the user's language (`locale` custom attribute, set at sign-up).
-- MFA optional for customers and **required for admins** (proposed).
-- A post-confirmation Lambda trigger creates the `USER#sub / PROFILE` item and publishes `customer.registered`.
+- Cognito's own verification/reset emails (**not built yet**, emails are in English for now): Stage 1 uses a **custom message Lambda trigger** to send them in the user's language (`locale` custom attribute, set at sign-up).
+- MFA (authenticator app) is **optional for everyone, admins included**. Making it required for admins is left for a much later stage (D19).
+- (**Not built yet**, needs the database) A post-confirmation Lambda trigger creates the `USER#sub / PROFILE` item, only for details Cognito can't hold well (e.g. a trade buyer's company), and publishes `customer.registered`.
 - Switch Cognito to **SES** for sending email before public launch or in Stage 3.
 - **China later (Q14):** phone-number sign-in is possible with Cognito, but SMS to China requires sender registration. WeChat login is not standard OIDC and would need a custom bridge. Both stay out of Stage 1. The profile model uses `cognitoSub` as the user ID, so adding login methods later doesn't change the data.
 
 ### 3.5 Media (S3)
+
+Two buckets per environment:
+
+**User media** (`MediaStack`, built): files that belong to a user.
+
+- Folders, always built by the API from the signed-in user's `sub` (`apps/api/src/lib/user-media.ts`):
+
+  ```
+  users/<sub>/profile/picture.jpg             public to view; replaced in place
+  users/<sub>/requests/<requestId>/<fileId>   private: custom design images (planned)
+  ```
+
+- **Uploading** needs a presigned link from the API. It lasts 5 minutes and allows one path in the user's own folder, one file type and one exact size.
+- **Profile pictures are public to view:** any page can show one from the bucket address plus the path (`apps/web/src/lib/userPicture.ts`). Nobody can list the bucket.
+- **Everything else is private** and will be downloaded with presigned links.
+- The browser crops pictures to a 512 px square JPEG first, which also removes hidden photo data such as the location.
+- One folder per user makes it easy to delete everything when someone closes their account.
+
+**Product images** (planned): public content, so it is served and cached by a CDN.
 
 - Private S3 bucket, served only through CloudFront (Origin Access Control), at its default CloudFront address for the MVP and `media.<domain>` later.
 - The admin UI asks the API for a **presigned PUT URL** and then uploads straight to S3, so the Lambda never handles file data.
@@ -273,7 +294,7 @@ Conventions:
 - MUI v6+ with a theme built from Store config; `@mui/icons-material`.
 - React Router (data routers); TanStack Query for server state (query keys include market + locale); React Hook Form + Zod for forms.
 - API calls go through the tRPC client (`apps/web/src/lib/trpc.ts`) with TanStack Query. The client will add the store/market/locale headers automatically. axios (`src/lib/http.ts`) is for REST routes, S3 uploads and other services.
-- Admin area under `/admin-portal/*` (`apps/web/src/admin`): a lazy-loaded route bundle, English only. It will be guarded by the `admin` group; until sign-in exists it is off on prod and uses dummy data.
+- Admin area under `/admin-portal/*` (`apps/web/src/admin`): a lazy-loaded route bundle, English only. Guarded by the `admin` group, in the page and in the API. Stock items are dummy data. Off on prod until sign-in is tested on dev.
 
 #### Internationalisation (i18n)
 
@@ -324,7 +345,8 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | Stack | Resources | Notes |
 | --- | --- | --- |
 | `DnsStack` | Route 53 hosted zone, ACM certs (us-east-1 for CloudFront) | **Not deployed for the MVP.** Added when a domain is bought; other stacks take an optional domain from config |
-| `DataStack` | DynamoDB table, media S3 bucket | `RemovalPolicy.RETAIN` in prod |
+| `DataStack` | DynamoDB table, product image bucket | `RemovalPolicy.RETAIN` in prod |
+| `MediaStack` | Bucket for users' files | Built. `RemovalPolicy.RETAIN` in prod |
 | `AuthStack` | Cognito user pool, client, admin group, triggers (post-confirmation, custom message) | |
 | `ApiStack` | Lambda (Express + tRPC), HTTP API, EventBridge bus | Bundled with `NodejsFunction` (esbuild) |
 | `WebStack` | One `StoreSite` construct per storefront: S3 + CloudFront + (optional) DNS record + deploy | `jewellery` now; `pets` later = one more instance |
@@ -357,7 +379,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 - HTTPS everywhere; HSTS and security headers through a CloudFront response headers policy
 - CORS limited to known storefront origins
 - All input validated with Zod; least-privilege IAM per Lambda
-- Admin routes need the `admin` group; admins use MFA
+- Admin routes need the `admin` group; MFA is optional for now (D19)
 - S3 buckets private; access only through CloudFront and presigned URLs (short expiry, content-type limited)
 - No card or wallet data is ever touched by our systems (Stage 2 uses provider-hosted payment pages/fields)
 - Webhook signatures verified for every payment provider (Stage 2)
@@ -387,6 +409,9 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | D16 | Buying options set per store **and** market | All on for the MVP, but any can be turned off for one market if its rules need it (Q12) | Per store only |
 | D17 | tRPC for our own API; REST only for webhooks, health checks and outside callers | One Zod schema and automatic types from API to web; TypeScript finds breaking changes; React Query support | REST with hand-written types; REST + OpenAPI code generation; GraphQL |
 | D18 | Playwright as the only test tool | One tool for browser, API and unit tests; end-to-end tests use a real browser and API instead of simulated ones | Vitest + Testing Library for unit and component tests, Playwright for end-to-end only |
+| D19 | One user pool for customers and admins; MFA optional for everyone at this stage | Very few admins; one account per person; simple sign-in while there is no real data | Separate admin pool with MFA required by Cognito; one pool with the API requiring MFA for admins (possible later) |
+| D20 | Cognito is the source of truth for user details; our data stores only the `sub` | One place to edit, nothing to keep in sync. Limits: Cognito returns 60 users per call, unsorted, and its search covers only a few fields. The admin user list loads everyone and sorts and searches in the browser, which suits up to a few thousand users. After that, copy users to DynamoDB for searching only | User details in DynamoDB, kept in sync with Cognito |
+| D21 | One bucket for users' files: profile pictures are public to view, everything else is private, and uploads use presigned links. Cognito `picture` holds the path | Pictures show anywhere without an API call; design ideas stay private; files never pass through the Lambda; the path still works if the bucket or domain changes | Presigned download links for pictures too (an API call per picture, no caching); a fully public bucket |
 
 ---
 

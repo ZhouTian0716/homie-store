@@ -1,13 +1,10 @@
-import SearchOutlined from "@mui/icons-material/SearchOutlined";
+import type { StockItem } from "@homie/shared/schemas/stock-item";
 import Chip from "@mui/material/Chip";
-import InputAdornment from "@mui/material/InputAdornment";
 import Typography from "@mui/material/Typography";
-import {
-  MaterialReactTable,
-  useMaterialReactTable,
-  type MRT_ColumnDef,
-} from "material-react-table";
-import { stockItems, type StockItem } from "../data/stockItems";
+import { useQuery } from "@tanstack/react-query";
+import { MaterialReactTable, type MRT_ColumnDef } from "material-react-table";
+import { trpc } from "../../lib/trpc";
+import { useAdminTable } from "../useAdminTable";
 
 const aud = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -56,34 +53,11 @@ const columns: MRT_ColumnDef<StockItem>[] = [
 ];
 
 export function StockItemsPage() {
-  const table = useMaterialReactTable({
+  const table = useAdminTable({
+    name: "stock items",
     columns,
-    data: stockItems,
+    query: useQuery(trpc.admin.stockItems.list.queryOptions()),
     getRowId: (item) => item.sku,
-    enableFacetedValues: true, // fills the filter choices from the data
-    enableStickyHeader: true,
-    enableFullScreenToggle: false,
-    initialState: {
-      density: "compact",
-      pagination: { pageIndex: 0, pageSize: 25 },
-      showGlobalFilter: true,
-    },
-    // Material React Table 3 sets its search icon and clear button in a way MUI 9 ignores.
-    muiSearchTextFieldProps: {
-      type: "search", // the browser adds the clear button
-      slotProps: {
-        htmlInput: { "aria-label": "Search stock items" },
-        input: {
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchOutlined fontSize="small" />
-            </InputAdornment>
-          ),
-        },
-      },
-    },
-    muiTablePaperProps: { elevation: 0, variant: "outlined" },
-    muiTableContainerProps: { sx: { maxHeight: "calc(100vh - 290px)", minHeight: 300 } },
   });
 
   return (

@@ -7,6 +7,10 @@ interface HomieConfig {
   apiUrl: string;
   /** Shows the API demo at /<language>/demo. */
   demoPage: boolean;
+  /** The Cognito user pool. Without it, the site has no sign-in and no admin portal. */
+  auth?: { userPoolId: string; clientId: string };
+  /** Address of the bucket with profile pictures. */
+  userMediaUrl?: string;
 }
 
 declare global {
@@ -15,4 +19,4 @@ declare global {
   }
 }
 
-export const { apiUrl, demoPage } = window.homieConfig;
+export const { apiUrl, demoPage, auth, userMediaUrl } = window.homieConfig;

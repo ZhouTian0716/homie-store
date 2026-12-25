@@ -1,13 +1,17 @@
 import { segmentFromLocale } from "@homie/shared";
+import PersonOutlined from "@mui/icons-material/PersonOutlined";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
+import IconButton from "@mui/material/IconButton";
 import Toolbar from "@mui/material/Toolbar";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router";
 import { useLocale } from "../app/useLocale";
+import { auth } from "../config/api";
 import { brand } from "../config/brand";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeModeToggle } from "./ThemeModeToggle";
@@ -46,6 +50,18 @@ export function AppHeader() {
           </Typography>
           <LanguageSwitcher />
           <ThemeModeToggle />
+          {auth && (
+            <Tooltip title={t("header.account")}>
+              <IconButton
+                aria-label={t("header.account")}
+                component={RouterLink}
+                to={`/${segmentFromLocale(locale)}/account`}
+                color="inherit"
+              >
+                <PersonOutlined />
+              </IconButton>
+            </Tooltip>
+          )}
         </Toolbar>
         <Box
           component="nav"

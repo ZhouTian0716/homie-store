@@ -1,15 +1,22 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import { CorsHttpMethod, HttpApi } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import { PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { Architecture, Runtime } from "aws-cdk-lib/aws-lambda";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
+import type { IBucket } from "aws-cdk-lib/aws-s3";
 import type { Construct } from "constructs";
 import { resolve } from "node:path";
+import type { AuthConfig } from "./auth-stack";
 import { webOrigins, type EnvName } from "./config";
 
 export interface ApiStackProps extends StackProps {
   readonly envName: EnvName;
+  /** Without it, the API refuses every signed-in call. */
+  readonly auth?: AuthConfig;
+  /** Bucket for users' files. */
+  readonly userMedia?: IBucket;
 }
 
 /**
@@ -35,9 +42,36 @@ export class ApiStack extends Stack {
       memorySize: 512,
       timeout: Duration.seconds(15),
       logGroup,
-      environment: { NODE_OPTIONS: "--enable-source-maps" },
+      environment: {
+        NODE_OPTIONS: "--enable-source-maps",
+        ...(props.auth && {
+          COGNITO_USER_POOL_ID: props.auth.userPoolId,
+          COGNITO_CLIENT_ID: props.auth.clientId,
+        }),
+        ...(props.userMedia && { USER_MEDIA_BUCKET: props.userMedia.bucketName }),
+      },
       bundling: { minify: true, sourceMap: true, target: "node22" },
     });
+
+    // The admin user list. Read only.
+    if (props.auth) {
+      apiFunction.addToRolePolicy(
+        new PolicyStatement({
+          actions: ["cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup"],
+          resources: [
+            this.formatArn({
+              service: "cognito-idp",
+              resource: "userpool",
+              resourceName: props.auth.userPoolId,
+            }),
+          ],
+        })
+      );
+    }
+
+    // Signed links can do only what the API itself may do.
+    props.userMedia?.grantPut(apiFunction, "users/*");
+    props.userMedia?.grantDelete(apiFunction, "users/*");
 
     this.httpApi = new HttpApi(this, "HttpApi", {
       apiName: `homie-store-${props.envName}`,

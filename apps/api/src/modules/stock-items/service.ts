@@ -1,14 +1,4 @@
-export interface StockItem {
-  sku: string;
-  name: string;
-  category: string;
-  material: string;
-  availability: "Ready stock" | "Made to order";
-  /** Null for made to order: only ready stock is counted (Business Plan §2.3). */
-  quantity: number | null;
-  priceAud: number;
-  status: "Published" | "Draft";
-}
+import type { StockItem } from "@homie/shared/schemas/stock-item";
 
 const categories = [
   { name: "Ring", plural: "Rings", code: "RNG" },
@@ -58,5 +48,9 @@ function createStockItems(count: number): StockItem[] {
   });
 }
 
-/** Dummy data until products come from the API. */
-export const stockItems = createStockItems(300);
+/** Dummy data until there is a database. */
+const stockItems = createStockItems(300);
+
+export function listStockItems(): StockItem[] {
+  return stockItems;
+}

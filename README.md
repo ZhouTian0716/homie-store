@@ -6,7 +6,7 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 - Architecture and decisions: [Tech stack](Tech/Tech-Stack.md)
 - What has been done so far: [Progress notes](Progress-Notes/)
 
-**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check and a demo) are in place. There is no database or login yet. The web app calls the API only on the demo page (local and dev site).
+**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check and a demo) are in place. Sign-in (Cognito) and an admin portal exist on dev only, once `HomieStore-dev-Auth` is deployed. There is no database yet. The web app calls the API only on the demo page (local and dev site).
 
 | Environment | URL                                     | Deployed by                                             |
 | ----------- | --------------------------------------- | ------------------------------------------------------- |
@@ -127,6 +127,7 @@ The brand name, wordmark and the demo notice switch are in [apps/web/src/config/
 - **Adding a route:** create `src/modules/<area>/routes.ts` with an Express router and mount it in [apps/api/src/app.ts](apps/api/src/app.ts) under `/v1`.
 - **Errors:** throw `new AppError(status, code, message)` for errors the caller may see. Anything else is logged and returned as a generic 500. Every error has the shape `{ error: { code, message, details? } }`.
 - **Never log** headers, query strings, bodies or whole Lambda events: they can hold login tokens and customer details.
+- **Who may call a procedure:** `publicProcedure`, `customerProcedure` (signed in) or `adminProcedure` (admin group), in [apps/api/src/trpc/init.ts](apps/api/src/trpc/init.ts). Everything under `admin` in the router must use `adminProcedure`.
 - `jwt-decode` does not verify tokens, so never use it for login or permission checks.
 - `@codegenie/serverless-express` stays on version 4: version 5 needs Node 24.
 
@@ -143,6 +144,14 @@ Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example
 - Always call both through React Query (`useQuery`, `useMutation`).
 - The web app imports only the `AppRouter` **type** from `@homie/api`, never server code.
 - The API address comes from `/config.js`, loaded before the app starts. `pnpm dev` uses [apps/web/public/config.js](apps/web/public/config.js); on AWS, CDK writes one per environment ([infra/lib/web-stack.ts](infra/lib/web-stack.ts)). It is public, so no secrets.
+
+### Sign-in and admin portal
+
+- One Cognito user pool per environment ([infra/lib/auth-stack.ts](infra/lib/auth-stack.ts)). Making someone an admin: [Tech/Notes/userpool-operation.md](Tech/Notes/userpool-operation.md).
+- `pnpm dev` uses the **dev** user pool. Its two IDs, printed by the `HomieStore-dev-Auth` deploy, go in `auth` in [apps/web/public/config.js](apps/web/public/config.js) and in [apps/api/local.env](apps/api/local.env). They are not secret. Without them, sign-in and the admin portal are off.
+- **User details** (name, phone, address) are stored in Cognito. Fields and rules: [user-profile.ts](packages/shared/src/schemas/user-profile.ts). A new field also needs adding to `writeAttributes` in the auth stack. Our own data refers to users by their Cognito `sub`, never by email.
+- **Profile pictures** are public to view but need a presigned link to upload ([user-media.ts](apps/api/src/lib/user-media.ts) has the folder structure). For `pnpm dev`, set `USER_MEDIA_BUCKET` in [apps/api/local.env](apps/api/local.env) and `userMediaUrl` in [config.js](apps/web/public/config.js); the API signs links with your own AWS login.
+- Browser tests use a stand-in for Cognito ([e2e/web/fake-cognito.ts](e2e/web/fake-cognito.ts)).
 
 ### Tests (Playwright)
 
@@ -170,6 +179,8 @@ Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example
 - **`HomieStore-<env>-Api`**: an API Gateway HTTP API that sends every request to one Lambda running `apps/api`. Express does the routing, so new routes need no infrastructure change. CDK bundles the code itself; there is no separate API build step.
   - Browsers may call it only from the sites listed in `webOrigins` in [infra/lib/config.ts](infra/lib/config.ts).
   - Logs are kept for 30 days.
+- **`HomieStore-<env>-Auth`** (not on prod yet): the Cognito user pool, its `admin` group and the web app client.
+- **`HomieStore-<env>-Media`** (not on prod yet): the bucket for users' files. Only profile pictures are public.
 - **`HomieStore-GithubOidc`** is account-wide and deployed once by hand (see §7).
 - The web app must be built before synth or deploy. CDK stops with a clear error if `apps/web/dist` is missing. The root `pnpm synth` and `pnpm deploy:dev` scripts build it first.
 - The account must be CDK-bootstrapped once per region (already done for the current account): `pnpm --filter @homie/infra exec cdk bootstrap aws://<account-id>/ap-southeast-2`.

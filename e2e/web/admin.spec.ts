@@ -1,7 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { fakeCognito, signIn } from "./fake-cognito.js";
+
+const admin = { isAdmin: true };
+
+test.beforeEach(async ({ page }) => {
+  await fakeCognito(page, { ...admin });
+});
 
 test("opens stock items from the sidebar and searches them", async ({ page }) => {
   await page.goto("/admin-portal");
+  await signIn(page, admin);
   await expect(page.getByRole("heading", { level: 1, name: "Admin portal" })).toBeVisible();
 
   await page
@@ -17,6 +25,7 @@ test("opens stock items from the sidebar and searches them", async ({ page }) =>
 
 test("filters stock items by several materials", async ({ page }) => {
   await page.goto("/admin-portal/stock-items");
+  await signIn(page, admin);
   await page.getByRole("button", { name: "Show/Hide filters" }).click();
   await page.getByRole("columnheader", { name: "Material" }).getByRole("combobox").click();
   await page.getByRole("option", { name: "Platinum" }).click();
@@ -27,16 +36,60 @@ test("filters stock items by several materials", async ({ page }) => {
   await expect(page.getByRole("cell", { name: "18K gold", exact: true })).toHaveCount(0);
 });
 
-test("log out returns to the shop", async ({ page }) => {
+test("lists users with their picture and type", async ({ page }) => {
+  // Any image will do as Jam's picture.
+  await page.route("**/users/user-1/profile/picture.jpg", async (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>',
+    })
+  );
   await page.goto("/admin-portal/users");
+  await signIn(page, admin);
+
+  const jam = page.getByRole("row", { name: /jam@example.com/ });
+  await expect(jam.getByRole("img", { name: "Jam Lee" })).toBeVisible();
+  await expect(jam.getByText("Admin", { exact: true })).toBeVisible();
+  const sam = page.getByRole("row", { name: /sam@example.com/ });
+  await expect(sam.getByText("S", { exact: true })).toBeVisible();
+  await expect(sam.getByText("Customer", { exact: true })).toBeVisible();
+
+  await page.getByRole("searchbox", { name: "Search users" }).fill("customer");
+  await expect(page.getByText("1-1 of 1")).toBeVisible();
+});
+
+test("refresh loads the latest rows and keeps the search", async ({ page }) => {
+  await page.goto("/admin-portal/users");
+  await signIn(page, admin);
+  await page.getByRole("searchbox", { name: "Search users" }).fill("example.com");
+  await expect(page.getByText("1-2 of 2")).toBeVisible();
+
+  // Meanwhile, both users are deleted.
+  await page.route("**/v1/trpc/admin.users.list*", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: [{ result: { data: [] } }],
+    })
+  );
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByText("jam@example.com")).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Search users" })).toHaveValue("example.com");
+});
+
+test("log out ends the session", async ({ page }) => {
+  await page.goto("/admin-portal/users");
+  await signIn(page, admin);
   await expect(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible();
-  await page.getByRole("link", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL("/en-au");
+  await page.goto("/admin-portal");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
 });
 
 test("the sidebar opens from the menu button on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/admin-portal");
+  await signIn(page, admin);
   await page.getByRole("button", { name: "Open menu" }).click();
   await page
     .getByRole("navigation", { name: "Admin" })
@@ -44,15 +97,4 @@ test("the sidebar opens from the menu button on a phone", async ({ page }) => {
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Admin" })).toBeHidden();
-});
-
-test("the admin portal is hidden on sites that turn demo pages off", async ({ page }) => {
-  await page.route("**/config.js", (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body: 'window.homieConfig = { apiUrl: "https://api.example", demoPage: false };',
-    })
-  );
-  await page.goto("/admin-portal");
-  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
