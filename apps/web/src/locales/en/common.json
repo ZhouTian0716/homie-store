@@ -48,5 +48,18 @@
     "title": "Page not found",
     "body": "The page you are looking for does not exist.",
     "home": "Back to home"
+  },
+  "demo": {
+    "title": "API demo",
+    "queryTitle": "tRPC query",
+    "mutationTitle": "tRPC mutation",
+    "restTitle": "REST with axios",
+    "item": "{{name}}: {{price}}",
+    "quantity": "Quantity",
+    "quantityInvalid": "Enter a whole number from 1 to 100",
+    "submit": "Get quote",
+    "quoteResult": "{{quantity}} items cost {{total}}",
+    "quoteError": "Could not get a quote. Please try again.",
+    "loadError": "Could not load the data. Is the API running?"
   }
 }

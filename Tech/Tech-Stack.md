@@ -1,7 +1,7 @@
 # Tech Stack & Architecture — Stage 1
 
 > Status: **Stage 1 started.** Round 1 (monorepo, CI, web shell, CDK web hosting) is built and deployed to `dev`; see §8. Goes with [Business-Plan.md](../Business/Business-Plan.md).
-> Last updated: 2026-12-22 (MVP on free AWS addresses; AU + CN; requests; private suppliers; configurable business details; search, facets, pricing modes, sign-in to submit)
+> Last updated: 2026-12-25 (tRPC for our own API; MVP on free AWS addresses; AU + CN; requests; private suppliers; configurable business details; search, facets, pricing modes, sign-in to submit)
 
 ---
 
@@ -11,10 +11,10 @@
 | --- | --- | --- |
 | Language | **TypeScript** everywhere | One language across web, API, infra and shared types |
 | Package manager | **pnpm 12** (workspaces), run through Corepack | One monorepo. pnpm's supply-chain defaults stay on: new releases wait a day, and install scripts run only for packages listed in `allowBuilds` |
-| Frontend | **React 18.3 + Vite 8 + MUI 9** | SPA; React Router 7 (v8 needs React 19); TanStack Query when the API arrives; light/dark mode via MUI colour schemes |
+| Frontend | **React 18.3 + Vite 8 + MUI 9** | SPA; React Router 7 (v8 needs React 19); TanStack Query + tRPC client for API calls; light/dark mode via MUI colour schemes |
 | Internationalisation | **react-i18next** + built-in `Intl` APIs + MUI locale packs | en-AU, zh-CN (en-US ready, market off) |
 | Auth | **AWS Cognito** | User pool, `admin` group; Amplify Auth (v6, modular) on the client |
-| API | **Node.js + Express** on **AWS Lambda** | Behind API Gateway (HTTP API) with a Cognito JWT authorizer |
+| API | **tRPC 11** inside **Express**, on **AWS Lambda** | Behind API Gateway (HTTP API). tRPC for our own web app; REST for webhooks, health checks and outside callers. Cognito tokens are checked in the API (§3.2) |
 | Database | **DynamoDB** | Single-table design, on-demand billing |
 | Media | **S3 + CloudFront** | Presigned uploads from the admin UI |
 | Web hosting | **S3 + CloudFront** | One distribution per storefront subdomain |
@@ -23,7 +23,7 @@
 | Events (for later stages) | **EventBridge** custom bus | Lets payments/comms/delivery plug in later |
 | Payments (Stage 2, designed now) | **Stripe** (AU; US later), **WeChat Pay + Alipay** (CN) | Behind one `PaymentProvider` interface |
 | CI/CD | **GitHub Actions** + AWS OIDC | No long-lived AWS keys in GitHub |
-| Validation | **Zod** | Schemas shared between web and API |
+| Validation | **Zod 4** | Each schema is written once in `packages/shared` and used by the forms, the API and the TypeScript types |
 | Testing | **Vitest**; Supertest for the API; Playwright (later) | |
 | Lint/format | ESLint 10 (flat config) + typescript-eslint + Prettier | TypeScript is pinned to **6.0.x**: typescript-eslint does not support TS 7 yet |
 | Runtime | **Node.js 22.x** (Lambda `nodejs22.x`; `.nvmrc` locally and in CI) | Move to the next LTS when Lambda supports it |
@@ -61,9 +61,9 @@ Why a monorepo: API and web share one copy of the types and validation, CDK can 
    jewellery.<domain> (MVP: d…cloudfront.net)   api.<domain> (MVP: …execute-api)   media.<domain> (MVP: d…cloudfront.net)
                      │                              │                          │
               CloudFront (web)              API Gateway (HTTP API)      CloudFront (media)
-                     │                     + Cognito JWT authorizer            │
+                     │                               │                         │
                S3 (web build)                        │                    S3 (media)
-                                              Lambda: Express app  ──presigned PUT──┘
+                                              Lambda: Express+tRPC ──presigned PUT──┘
                                                 │            │
                                            DynamoDB     EventBridge bus ──► (Stage 2+: payments,
                                           (one table)                          emails, delivery)
@@ -128,45 +128,49 @@ The web app sends these on each API call as headers: `X-Store-Id`, `X-Market`, `
 ### 3.2 API (Express on Lambda)
 
 - Uses `@codegenie/serverless-express` (the maintained successor of `@vendia/serverless-express`) to wrap the Express app. The **same app** runs locally with `pnpm dev` (plain Node) and on Lambda.
-- **Organised by module:** each business area is a self-contained Express router with its own routes, service and repository:
+- **tRPC first (D17):** the web app calls the API through tRPC, mounted in Express at `/v1/trpc`. Inputs and outputs are checked with Zod schemas from `packages/shared`, and the web app gets its types from the API's `AppRouter` type, so nothing is declared twice.
+- **REST only where tRPC doesn't fit:** payment webhooks, health checks, and callers that aren't our own TypeScript code. See [Notes/1.md](Notes/1.md) for when to use which.
+- **Organised by module:** each business area is self-contained, with its own tRPC router (plus REST routes if needed), service and repository:
   ```
   apps/api/src/modules/
     stores/  markets/  categories/  products/  search/  media/  cart/  customers/  requests/  suppliers/
     # later: orders/  payments/  notifications/  shipping/  tax/
   ```
-- **Layers inside each module:** `routes` (HTTP + Zod validation) → `service` (business rules) → `repository` (DynamoDB). Only repositories touch DynamoDB.
+- **Layers inside each module:** `trpc` or `routes` (input/output checked with Zod) → `service` (business rules) → `repository` (DynamoDB). Only repositories touch DynamoDB.
 - **Request context middleware** resolves `store`, `market` and `locale` once per request and puts them on `req.ctx`. Services use them and never read headers directly.
 - **Localised responses:** public catalogue endpoints return product text in the requested locale (falling back to the store's default language) and the price for the requested market only. Admin endpoints return all translations and all market prices.
 - **Domain events:** services publish events to EventBridge (`customer.registered`, `product.published`, `cart.updated`, `quote.requested`). Nothing subscribes in Stage 1.
-- **Auth:** API Gateway checks the Cognito JWT on protected routes. Express middleware reads the claims (`sub`, `cognito:groups`) and enforces `admin`-only routes.
-- **Errors:** a consistent JSON error shape `{ error: { code, message, details? } }`, where `code` is stable so the web app can show a translated message.
-- **Versioning:** `/v1/...` prefix.
+- **Auth:** the API verifies the Cognito JWT itself (signature, expiry, issuer, client) and puts the user in the tRPC context. Three procedure types enforce access: `publicProcedure`, `customerProcedure` and `adminProcedure` (checks `cognito:groups`). API Gateway can't do this per route, because all tRPC calls share one path and one batched request can mix public and signed-in calls.
+- **Errors:** a consistent JSON error shape `{ error: { code, message, details? } }`, where `code` is stable so the web app can show a translated message. That is the REST shape. tRPC errors use tRPC's own shape, with a `code` and, for invalid input, `fieldErrors`. Unexpected errors always return a generic message.
+- **Versioning:** `/v1/...` prefix, for both tRPC (`/v1/trpc`) and REST.
 
-#### Stage 1 endpoints (draft)
+#### Stage 1 procedures (draft)
 
-| Method | Path | Auth | Purpose |
+A **query** reads data, a **mutation** changes it. All are called through tRPC.
+
+| Type | Procedure | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/v1/stores/:storeId` | public | Store config (branding, enabled markets) |
-| GET | `/v1/markets` | public | Enabled markets with currency and locales |
-| GET | `/v1/categories` | public | Category tree (localised) |
-| GET | `/v1/products?category=&sort=&cursor=&f[metal]=…&f[colour]=…&price=min-max` | public | Product listing for the market (paginated, localised), with **multi-option filters** and **facet counts** for each filter value |
-| GET | `/v1/search?q=&category=&f[...]=&sort=` | public | Keyword search (English and Chinese) with the same filters and facets |
-| GET | `/v1/products/:slug` | public | Product detail (localised, market price) |
-| GET | `/v1/me` / PUT `/v1/me` | customer | Profile (incl. preferred market/locale) |
-| GET | `/v1/cart` | customer | Get saved cart for the current store + market |
-| PUT | `/v1/cart/items/:variantId` | customer | Add / set quantity |
-| DELETE | `/v1/cart/items/:variantId` | customer | Remove item |
-| POST | `/v1/cart/merge` | customer | Merge guest (browser) cart on sign-in |
-| POST | `/v1/quotes` | public or customer | Send a request: `type: "quote"` (items, quantities, custom needs) or `type: "customDesign"` (description, material, stones, size, quantity, budget, deadline, optional base product, attachment keys), plus contact. **Guests may send `quote` only** (email required, no attachments); `customDesign` needs sign-in (Business Plan Q2). Rejected if that type is off for the market. Rate-limited |
-| POST | `/v1/quotes/upload-url` | customer | Presigned S3 upload for a reference image (JPEG/PNG/WebP/HEIC, max 10 MB, max 5 per request), rate-limited |
-| GET | `/v1/quotes` | customer | The customer's own quote requests and their status |
-| POST/PUT/DELETE | `/v1/admin/markets[...]` | admin | Manage markets |
-| POST/PUT/DELETE | `/v1/admin/categories[...]` | admin | Manage categories & attributes |
-| POST/PUT/DELETE | `/v1/admin/products[...]` | admin | Manage products, variants, prices, translations, minimum order, lead time |
-| POST/PUT/DELETE | `/v1/admin/suppliers[...]` | admin | Manage suppliers (factories). Never exposed by public endpoints |
-| GET/PUT | `/v1/admin/quotes[...]` | admin | Request inbox (quotes and custom designs, filter by type); view attachments via short-lived signed URLs; set status (new, replied, closed, spam) |
-| GET/PUT | `/v1/admin/stores/:storeId` | admin | Store settings, including buying options and business details |
-| POST | `/v1/admin/media/upload-url` | admin | Get presigned S3 upload URL |
+| query | `stores.get` | public | Store config (branding, enabled markets) |
+| query | `markets.list` | public | Enabled markets with currency and locales |
+| query | `categories.tree` | public | Category tree (localised) |
+| query | `products.list` (category, sort, cursor, filters such as metal and colour, price range) | public | Product listing for the market (paginated, localised), with **multi-option filters** and **facet counts** for each filter value |
+| query | `products.search` (keyword, category, filters, sort) | public | Keyword search (English and Chinese) with the same filters and facets |
+| query | `products.bySlug` | public | Product detail (localised, market price) |
+| query + mutation | `me.get`, `me.update` | customer | Profile (incl. preferred market/locale) |
+| query | `cart.get` | customer | Get saved cart for the current store + market |
+| mutation | `cart.setItem` | customer | Add / set quantity |
+| mutation | `cart.removeItem` | customer | Remove item |
+| mutation | `cart.merge` | customer | Merge guest (browser) cart on sign-in |
+| mutation | `quotes.create` | public or customer | Send a request: `type: "quote"` (items, quantities, custom needs) or `type: "customDesign"` (description, material, stones, size, quantity, budget, deadline, optional base product, attachment keys), plus contact. **Guests may send `quote` only** (email required, no attachments); `customDesign` needs sign-in (Business Plan Q2). Rejected if that type is off for the market. Rate-limited |
+| mutation | `quotes.createUploadUrl` | customer | Presigned S3 upload for a reference image (JPEG/PNG/WebP/HEIC, max 10 MB, max 5 per request), rate-limited |
+| query | `quotes.listMine` | customer | The customer's own quote requests and their status |
+| mutation | `admin.markets.*` | admin | Manage markets |
+| mutation | `admin.categories.*` | admin | Manage categories & attributes |
+| mutation | `admin.products.*` | admin | Manage products, variants, prices, translations, minimum order, lead time |
+| mutation | `admin.suppliers.*` | admin | Manage suppliers (factories). Never exposed by public procedures |
+| query + mutation | `admin.quotes.*` | admin | Request inbox (quotes and custom designs, filter by type); view attachments via short-lived signed URLs; set status (new, replied, closed, spam) |
+| query + mutation | `admin.stores.*` | admin | Store settings, including buying options and business details |
+| mutation | `admin.media.createUploadUrl` | admin | Get presigned S3 upload URL |
 
 ### 3.3 Database (DynamoDB, single table)
 
@@ -268,7 +272,7 @@ Conventions:
 - **React 18** (decided; the team knows it well).
 - MUI v6+ with a theme built from Store config; `@mui/icons-material`.
 - React Router (data routers); TanStack Query for server state (query keys include market + locale); React Hook Form + Zod for forms.
-- A small typed API client in `apps/web/src/api` that adds the store/market/locale headers automatically.
+- API calls go through the tRPC client (`apps/web/src/lib/trpc.ts`) with TanStack Query. The client will add the store/market/locale headers automatically. axios (`src/lib/http.ts`) is for REST routes, S3 uploads and other services.
 - Admin area under `/admin/*`: a lazy-loaded route bundle, guarded by the `admin` group.
 
 #### Internationalisation (i18n)
@@ -284,7 +288,7 @@ Conventions:
 - **Fonts:** self-hosted Latin brand font. For Chinese, use the system font stack (`PingFang SC`, `Microsoft YaHei`, `Noto Sans SC`), because Chinese web fonts are very large.
 - **Layout:** components must handle text length changes (Chinese is shorter, English longer). Avoid fixed-width buttons and labels.
 - `<html lang>` and page titles update with the locale.
-- **Guest cart:** fully usable without an account (Business Plan Q2). Stored in `localStorage` per store + market, priced through the public API (so guests see real market prices), and merged via `/v1/cart/merge` after sign-in.
+- **Guest cart:** fully usable without an account (Business Plan Q2). Stored in `localStorage` per store + market, priced through the public API (so guests see real market prices), and merged via `cart.merge` after sign-in.
 - **Country domains later (Business Plan Q15):** `.com.au` and `.com.cn` can both point at the same CloudFront site. A small host → default market map in config decides where `/` sends a first-time visitor. Market and language stay in the URL path, so links are the same on both domains.
 
 #### Working in China
@@ -308,7 +312,7 @@ interface PaymentProvider {
 ```
 
 - The market config's `paymentProviders` decides which options the checkout shows.
-- One webhook endpoint per provider: `/v1/webhooks/:provider`. These verify signatures and publish `payment.succeeded` / `payment.failed` events to EventBridge, and the orders module reacts.
+- One REST webhook endpoint per provider: `/v1/webhooks/:provider` (not tRPC: the provider decides the request format). These verify signatures and publish `payment.succeeded` / `payment.failed` events to EventBridge, and the orders module reacts.
 - The order status flow is the same whatever the provider.
 - Provider secrets are kept in **AWS Secrets Manager** and never in the repo.
 - **Stripe** can also accept WeChat Pay and Alipay for some non-Chinese businesses. If the cross-border model is chosen (Q12), one Stripe integration may cover all three markets at first. To be confirmed at Stage 2 start.
@@ -322,7 +326,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | `DnsStack` | Route 53 hosted zone, ACM certs (us-east-1 for CloudFront) | **Not deployed for the MVP.** Added when a domain is bought; other stacks take an optional domain from config |
 | `DataStack` | DynamoDB table, media S3 bucket | `RemovalPolicy.RETAIN` in prod |
 | `AuthStack` | Cognito user pool, client, admin group, triggers (post-confirmation, custom message) | |
-| `ApiStack` | Lambda (Express), HTTP API, authorizer, EventBridge bus | Bundled with `NodejsFunction` (esbuild) |
+| `ApiStack` | Lambda (Express + tRPC), HTTP API, EventBridge bus | Bundled with `NodejsFunction` (esbuild) |
 | `WebStack` | One `StoreSite` construct per storefront: S3 + CloudFront + (optional) DNS record + deploy | `jewellery` now; `pets` later = one more instance |
 
 - **Environments:** `dev` and `prod`, set via CDK context (e.g. `-c env=dev`). Start in **one AWS account** with names prefixed by environment. Move to separate accounts (AWS Organizations) before real customer data or payments arrive.
@@ -381,6 +385,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | D14 | Search and facets in Lambda memory over a cached catalogue snapshot | A few hundred products (Q5); no extra service or cost; Chinese handled by n-grams | OpenSearch Serverless (costly minimum), Algolia (external service, China access) |
 | D15 | Pricing mode per market: manual or converted by admin-set rate, manual overrides | Business Plan Q11; predictable prices; no outside service | Manual only; live exchange-rate feed |
 | D16 | Buying options set per store **and** market | All on for the MVP, but any can be turned off for one market if its rules need it (Q12) | Per store only |
+| D17 | tRPC for our own API; REST only for webhooks, health checks and outside callers | One Zod schema and automatic types from API to web; TypeScript finds breaking changes; React Query support | REST with hand-written types; REST + OpenAPI code generation; GraphQL |
 
 ---
 
@@ -400,7 +405,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 ## 7. Next planning documents (before coding)
 
 - [ ] `docs/data-model.md`: full entity definitions and example DynamoDB items (markets, translations, prices)
-- [ ] `docs/api-spec.md`: Stage 1 endpoints with request/response shapes (or an OpenAPI file)
+- [ ] `docs/api-spec.md`: Stage 1 procedures and REST routes (request/response shapes live in the Zod schemas)
 - [ ] `docs/i18n-guide.md`: locale list, URL rules, translation file layout, fallback rules
 - [ ] `docs/wireframes.md`: key screens (home, category, product, cart, quote request, sign-in, market switcher, admin product editor, admin quote inbox)
 - [ ] `docs/stage-1-backlog.md`: tasks ordered into milestones

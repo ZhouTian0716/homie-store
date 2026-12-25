@@ -6,7 +6,7 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 - Architecture and decisions: [Tech stack](Tech/Tech-Stack.md)
 - What has been done so far: [Progress notes](Progress-Notes/)
 
-**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check only) are in place. There is no database or login yet, and the web app doesn't call the API yet.
+**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check and a demo) are in place. There is no database or login yet. The web app calls the API only on the development-only demo page.
 
 | Environment | URL                                     | Deployed by                                             |
 | ----------- | --------------------------------------- | ------------------------------------------------------- |
@@ -51,7 +51,8 @@ apps/
     src/app.ts        The Express app: middleware and routes
     src/local.ts      Local entry point (listens on port 3000)
     src/lambda.ts     Lambda entry point
-    src/modules/      One folder per business area (health for now)
+    src/modules/      One folder per business area (health and demo for now)
+    src/trpc/         tRPC setup and the list of routers
     src/middleware/   Request logging, errors, no-store caching
 packages/
   shared/             Code shared by web, API and infra (locale list and helpers for now)
@@ -124,6 +125,20 @@ The brand name, wordmark and the demo notice switch are in [apps/web/src/config/
 - **Never log** headers, query strings, bodies or whole Lambda events: they can hold login tokens and customer details.
 - `jwt-decode` does not verify tokens, so never use it for login or permission checks.
 - `@codegenie/serverless-express` stays on version 4: version 5 needs Node 24.
+
+### Calling the API: one Zod schema, end to end
+
+Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example. That page exists only in development.
+
+1. **Schema:** [packages/shared/src/schemas/demo.ts](packages/shared/src/schemas/demo.ts). TypeScript types come from it with `z.infer`, so never write the same shape by hand.
+2. **API:** a tRPC router in `src/modules/<area>/trpc.ts` uses the schema for `.input()` and `.output()`. Register it in [apps/api/src/trpc/router.ts](apps/api/src/trpc/router.ts).
+3. **Web:** [DemoPage.tsx](apps/web/src/pages/DemoPage.tsx) calls it with React Query, and the form validates with the same schema through `zodResolver`.
+
+- **tRPC (`lib/trpc.ts`)** is for our own API. Inputs and results are typed automatically.
+- **axios (`lib/http.ts`)** is for everything else, such as REST routes and S3 uploads. Its responses are untyped, so check them with a schema: `schema.parse(response.data)`.
+- Always call both through React Query (`useQuery`, `useMutation`).
+- The web app imports only the `AppRouter` **type** from `@homie/api`, never server code.
+- The deployed websites don't know the API address yet. That needs runtime config first.
 
 ## 6. Infrastructure (AWS CDK)
 
@@ -204,6 +219,7 @@ These are manual deploys. CI only deploys `main` to `dev`. To deploy the new env
 
 - Add a dependency to one package: `pnpm --filter @homie/web add <pkg>` (use `-D` for dev tools). Add root-level tooling with `pnpm add -Dw <pkg>`.
 - Use `workspace:*` for internal packages.
+- **Packages used by both web and API** (`axios`, `dayjs`, `microdiff`, `zod`) have one version, set under `catalog` in [pnpm-workspace.yaml](pnpm-workspace.yaml). Write `"catalog:"` as the version in each `package.json` that imports them. Put Zod schemas used by both sides in `packages/shared`.
 - **pnpm's supply-chain protections stay on:**
   - Packages published in the last day are not installed. If an install fails for this reason, use a slightly older version range rather than adding exclusions.
   - Install scripts run only for packages listed under `allowBuilds` in [pnpm-workspace.yaml](pnpm-workspace.yaml). Add to that list only after checking what the script does.
@@ -211,6 +227,7 @@ These are manual deploys. CI only deploys `main` to `dev`. To deploy the new env
   - React 18: the stack decision.
   - React Router 7: version 8 needs React 19.
   - TypeScript `~6.0`: typescript-eslint doesn't support TypeScript 7 yet.
+- **Watch:** `material-react-table` 3.2.1 was released before MUI 9. Tables, filters, editing and selection work, but the global search has no clear button, row checkboxes have no screen-reader label, and React logs unknown-prop warnings. Check for a newer release before relying on it widely.
 - Commit `pnpm-lock.yaml`. CI installs with `--frozen-lockfile`.
 
 ## 9. Conventions

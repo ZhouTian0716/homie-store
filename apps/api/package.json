@@ -4,6 +4,11 @@
   "private": true,
   "description": "Express API: runs locally and on AWS Lambda",
   "type": "module",
+  "exports": {
+    "./trpc": {
+      "types": "./src/trpc/router.ts"
+    }
+  },
   "scripts": {
     "dev": "tsx watch src/local.ts",
     "typecheck": "tsc --noEmit",
@@ -18,11 +23,15 @@
     "@aws-sdk/s3-request-presigner": "^3.1075.0",
     "@aws-sdk/util-dynamodb": "^3.996.10",
     "@codegenie/serverless-express": "^4.17.1",
-    "axios": "^1.22.0",
-    "dayjs": "^1.11.23",
+    "@homie/shared": "workspace:*",
+    "@trpc/server": "catalog:",
+    "axios": "catalog:",
+    "dayjs": "catalog:",
     "express": "^5.3.0",
     "jwt-decode": "^4.0.0",
-    "node-cache": "^5.1.2"
+    "microdiff": "catalog:",
+    "node-cache": "^5.1.2",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@homie/config": "workspace:*",

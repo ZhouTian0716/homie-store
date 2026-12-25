@@ -3,6 +3,18 @@ packages:
   - packages/*
   - infra
 
+# One version for packages used by more than one workspace package.
+# Reference them as "catalog:" in package.json, and change the version here.
+catalog:
+  # tRPC packages must all be the same version.
+  "@trpc/client": ^11.37.2
+  "@trpc/server": ^11.37.2
+  "@trpc/tanstack-react-query": ^11.37.2
+  axios: ^1.23.0
+  dayjs: ^1.11.23
+  microdiff: ^1.6.0
+  zod: ^4.6.7
+
 # Supply-chain safety (pnpm defaults kept): new releases wait a day before install,
 # and only the packages listed here may run install scripts.
 allowBuilds:

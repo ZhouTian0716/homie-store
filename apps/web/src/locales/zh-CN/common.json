@@ -48,5 +48,18 @@
     "title": "页面不存在",
     "body": "您访问的页面不存在。",
     "home": "返回首页"
+  },
+  "demo": {
+    "title": "API 演示",
+    "queryTitle": "tRPC 查询",
+    "mutationTitle": "tRPC 变更",
+    "restTitle": "REST（axios）",
+    "item": "{{name}}：{{price}}",
+    "quantity": "数量",
+    "quantityInvalid": "请输入 1 到 100 之间的整数",
+    "submit": "获取报价",
+    "quoteResult": "{{quantity}} 件，合计 {{total}}",
+    "quoteError": "无法获取报价，请重试。",
+    "loadError": "无法加载数据。API 是否已启动？"
   }
 }
