@@ -10,7 +10,8 @@
   "header": {
     "language": "Language",
     "themeToLight": "Switch to light mode",
-    "themeToDark": "Switch to dark mode"
+    "themeToDark": "Switch to dark mode",
+    "account": "My account"
   },
   "hero": {
     "eyebrow": "Coming soon",
@@ -61,5 +62,110 @@
     "quoteResult": "{{quantity}} items cost {{total}}",
     "quoteError": "Could not get a quote. Please try again.",
     "loadError": "Could not load the data. Is the API running?"
+  },
+  "account": {
+    "title": "My account",
+    "adminPortal": "Admin portal",
+    "logOut": "Log out",
+    "signIn": {
+      "title": "Sign in",
+      "body": "Use your email and password.",
+      "submit": "Sign in",
+      "link": "Back to sign in"
+    },
+    "signUp": {
+      "title": "Create an account",
+      "body": "We'll email you a code to confirm your address.",
+      "submit": "Create account",
+      "link": "Create an account"
+    },
+    "confirmEmail": {
+      "title": "Check your email",
+      "body": "Enter the 6-digit code we sent to {{email}}.",
+      "submit": "Confirm"
+    },
+    "forgotPassword": {
+      "title": "Reset your password",
+      "body": "We'll email you a code.",
+      "submit": "Send code",
+      "link": "Forgot password?"
+    },
+    "resetPassword": {
+      "title": "Choose a new password",
+      "body": "If {{email}} has an account, we sent it a 6-digit code.",
+      "submit": "Save password"
+    },
+    "twoStepCode": {
+      "title": "Two-step verification",
+      "body": "Enter the 6-digit code from your authenticator app.",
+      "submit": "Continue"
+    },
+    "newPassword": {
+      "title": "Choose a new password",
+      "body": "Your temporary password needs to be replaced.",
+      "submit": "Save password"
+    },
+    "fields": {
+      "email": "Email",
+      "password": "Password",
+      "newPassword": "New password",
+      "code": "6-digit code"
+    },
+    "rules": {
+      "email": "Enter a valid email address",
+      "password": "Enter your password",
+      "newPassword": "At least 10 characters, with upper and lower case letters and a number",
+      "code": "Enter the 6 digits"
+    },
+    "twoStep": {
+      "title": "Two-step verification",
+      "body": "Protect your account with a code from an app such as Google Authenticator or Microsoft Authenticator.",
+      "on": "Two-step verification is on.",
+      "start": "Turn on",
+      "scan": "Scan this with your authenticator app, then enter the code it shows.",
+      "qrCode": "QR code for your authenticator app",
+      "manual": "Can't scan it? Enter this key in the app: {{secret}}",
+      "submit": "Turn on"
+    },
+    "notices": {
+      "adminOnly": "The admin portal is for administrators only. If you were just given access, log out and sign in again."
+    },
+    "errors": {
+      "general": "Something went wrong. Please try again.",
+      "wrongPassword": "Wrong email or password.",
+      "emailTaken": "There is already an account with this email. Sign in instead.",
+      "wrongCode": "That code is not right. Try again.",
+      "expiredCode": "That code is wrong or has expired.",
+      "tooMany": "Too many attempts. Please wait a while and try again."
+    },
+    "profile": {
+      "title": "My details",
+      "givenName": "First name",
+      "familyName": "Last name",
+      "phone": "Phone",
+      "phoneHint": "With the country code, e.g. +61 412 345 678",
+      "gender": "Gender",
+      "genders": {
+        "female": "Female",
+        "male": "Male",
+        "other": "Other"
+      },
+      "street": "Street address",
+      "addressHint": "An address needs at least a street, city and country",
+      "city": "City or suburb",
+      "state": "State or province",
+      "postcode": "Postcode",
+      "country": "Country",
+      "addOptional": "Add phone, gender and address (optional)",
+      "save": "Save details",
+      "saved": "Your details are saved."
+    },
+    "picture": {
+      "alt": "Your picture",
+      "add": "Add a picture",
+      "change": "Change picture",
+      "remove": "Remove",
+      "uploadError": "Could not upload that picture. Try another photo, such as a JPEG or PNG."
+    }
   }
 }

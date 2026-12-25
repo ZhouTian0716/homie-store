@@ -10,7 +10,8 @@
   "header": {
     "language": "语言",
     "themeToLight": "切换到浅色模式",
-    "themeToDark": "切换到深色模式"
+    "themeToDark": "切换到深色模式",
+    "account": "我的账户"
   },
   "hero": {
     "eyebrow": "即将上线",
@@ -61,5 +62,110 @@
     "quoteResult": "{{quantity}} 件，合计 {{total}}",
     "quoteError": "无法获取报价，请重试。",
     "loadError": "无法加载数据。API 是否已启动？"
+  },
+  "account": {
+    "title": "我的账户",
+    "adminPortal": "管理后台",
+    "logOut": "退出登录",
+    "signIn": {
+      "title": "登录",
+      "body": "请使用邮箱和密码登录。",
+      "submit": "登录",
+      "link": "返回登录"
+    },
+    "signUp": {
+      "title": "注册账户",
+      "body": "我们会向您的邮箱发送验证码。",
+      "submit": "注册",
+      "link": "注册账户"
+    },
+    "confirmEmail": {
+      "title": "查收邮件",
+      "body": "请输入我们发送到 {{email}} 的 6 位验证码。",
+      "submit": "确认"
+    },
+    "forgotPassword": {
+      "title": "重置密码",
+      "body": "我们会向您的邮箱发送验证码。",
+      "submit": "发送验证码",
+      "link": "忘记密码？"
+    },
+    "resetPassword": {
+      "title": "设置新密码",
+      "body": "如果 {{email}} 已注册，您会收到 6 位验证码。",
+      "submit": "保存密码"
+    },
+    "twoStepCode": {
+      "title": "两步验证",
+      "body": "请输入身份验证器应用中的 6 位验证码。",
+      "submit": "继续"
+    },
+    "newPassword": {
+      "title": "设置新密码",
+      "body": "您需要更换临时密码。",
+      "submit": "保存密码"
+    },
+    "fields": {
+      "email": "邮箱",
+      "password": "密码",
+      "newPassword": "新密码",
+      "code": "6 位验证码"
+    },
+    "rules": {
+      "email": "请输入有效的邮箱地址",
+      "password": "请输入密码",
+      "newPassword": "至少 10 个字符，包含大小写字母和数字",
+      "code": "请输入 6 位数字"
+    },
+    "twoStep": {
+      "title": "两步验证",
+      "body": "使用 Google Authenticator 或 Microsoft Authenticator 等应用生成的验证码保护您的账户。",
+      "on": "两步验证已开启。",
+      "start": "开启",
+      "scan": "请用身份验证器应用扫描二维码，然后输入显示的验证码。",
+      "qrCode": "身份验证器应用二维码",
+      "manual": "无法扫描？请在应用中输入此密钥：{{secret}}",
+      "submit": "开启"
+    },
+    "notices": {
+      "adminOnly": "管理后台仅限管理员使用。如果您刚获得权限，请退出后重新登录。"
+    },
+    "errors": {
+      "general": "出现错误，请重试。",
+      "wrongPassword": "邮箱或密码错误。",
+      "emailTaken": "该邮箱已注册，请直接登录。",
+      "wrongCode": "验证码错误，请重试。",
+      "expiredCode": "验证码错误或已过期。",
+      "tooMany": "尝试次数过多，请稍后再试。"
+    },
+    "profile": {
+      "title": "个人信息",
+      "givenName": "名字",
+      "familyName": "姓氏",
+      "phone": "电话",
+      "phoneHint": "请包含国家代码，例如 +86 138 0013 8000",
+      "gender": "性别",
+      "genders": {
+        "female": "女",
+        "male": "男",
+        "other": "其他"
+      },
+      "street": "街道地址",
+      "addressHint": "地址至少需要填写街道、城市和国家",
+      "city": "城市",
+      "state": "省份 / 州",
+      "postcode": "邮政编码",
+      "country": "国家",
+      "addOptional": "添加电话、性别和地址（选填）",
+      "save": "保存信息",
+      "saved": "个人信息已保存。"
+    },
+    "picture": {
+      "alt": "您的头像",
+      "add": "添加头像",
+      "change": "更换头像",
+      "remove": "移除",
+      "uploadError": "无法上传该图片，请换一张照片（如 JPEG 或 PNG）重试。"
+    }
   }
 }

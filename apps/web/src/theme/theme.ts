@@ -1,6 +1,7 @@
 import type { Locale } from "@homie/shared";
 import { createTheme } from "@mui/material/styles";
 import { enUS, zhCN, type Localization } from "@mui/material/locale";
+import type {} from "@mui/material/themeCssVarsAugmentation"; // types for CSS variable themes
 
 /** MUI's own component text (pagination, date pickers…) per site language. */
 const muiLocales: Record<Locale, Localization> = {
@@ -34,7 +35,36 @@ const serifFont = [
   "serif",
 ].join(",");
 
+const CUSTOM_PICK_COLORS = {
+  MoonLight: { light: "#F4F5F2", dark: "#BFC5C9" },
+  MistyBlue: { light: "#96B6C5", dark: "#526F82" },
+  CreamWhite: { light: "#F5EEDC", dark: "#B8AA91" },
+  PearlSilver: { light: "#D9DDE0", dark: "#858D96" },
+};
+
+// const champagne = { light: "#a8844f", dark: "#c9a56b" };
 const champagne = { light: "#a8844f", dark: "#c9a56b" };
+
+/** Primary (buttons) and secondary (accents) per mode: deeper shades on light pages, lighter on dark. */
+const brandColors = {
+  champagne: {
+    light: { primary: "#1c1c1c", secondary: champagne.light },
+    dark: { primary: "#f2efe9", secondary: champagne.dark },
+  },
+  moonLightMistyBlue: {
+    light: {
+      primary: CUSTOM_PICK_COLORS.MoonLight.dark,
+      secondary: CUSTOM_PICK_COLORS.MistyBlue.dark,
+    },
+    dark: {
+      primary: CUSTOM_PICK_COLORS.MoonLight.light,
+      secondary: CUSTOM_PICK_COLORS.MistyBlue.light,
+    },
+  },
+};
+
+/** Trial. Switch back with `brandColors.champagne`. */
+const colors = brandColors.moonLightMistyBlue;
 
 export function createAppTheme(locale: Locale) {
   return createTheme(
@@ -45,8 +75,9 @@ export function createAppTheme(locale: Locale) {
       colorSchemes: {
         light: {
           palette: {
-            primary: { main: "#1c1c1c", contrastText: "#ffffff" },
-            secondary: { main: champagne.light },
+            // MUI picks black or white text to go on top of each colour.
+            primary: { main: colors.light.primary },
+            secondary: { main: colors.light.secondary },
             background: { default: "#fbfaf8", paper: "#ffffff" },
             text: { primary: "#1c1c1c", secondary: "#5f5a53" },
             divider: "rgba(28, 28, 28, 0.12)",
@@ -54,8 +85,8 @@ export function createAppTheme(locale: Locale) {
         },
         dark: {
           palette: {
-            primary: { main: "#f2efe9", contrastText: "#121212" },
-            secondary: { main: champagne.dark },
+            primary: { main: colors.dark.primary },
+            secondary: { main: colors.dark.secondary },
             background: { default: "#111111", paper: "#1a1a1a" },
             text: { primary: "#f2efe9", secondary: "#b5aea4" },
             divider: "rgba(242, 239, 233, 0.14)",

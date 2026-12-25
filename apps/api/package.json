@@ -10,10 +10,11 @@
     }
   },
   "scripts": {
-    "dev": "tsx watch src/local.ts",
+    "dev": "tsx watch --env-file=local.env src/local.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1197.0",
     "@aws-sdk/client-dynamodb": "^3.1191.0",
     "@aws-sdk/client-s3": "^3.1075.0",
     "@aws-sdk/client-ses": "^3.1191.0",
@@ -24,6 +25,7 @@
     "@codegenie/serverless-express": "^4.17.1",
     "@homie/shared": "workspace:*",
     "@trpc/server": "catalog:",
+    "aws-jwt-verify": "^5.2.1",
     "axios": "catalog:",
     "dayjs": "catalog:",
     "express": "^5.3.0",

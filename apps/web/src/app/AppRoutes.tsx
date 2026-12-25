@@ -1,7 +1,7 @@
 import { segmentFromLocale } from "@homie/shared";
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router";
-import { demoPage } from "../config/api";
+import { auth, demoPage } from "../config/api";
 import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { LocaleLayout } from "./LocaleLayout";
@@ -9,6 +9,14 @@ import { getPreferredLocale } from "./localePreference";
 
 const DemoPage = lazy(() =>
   import("../pages/DemoPage").then((page) => ({ default: page.DemoPage }))
+);
+
+const AccountPage = lazy(() =>
+  import("../account/AccountPage").then((page) => ({ default: page.AccountPage }))
+);
+
+const AdminPortal = lazy(() =>
+  import("../admin/AdminPortal").then((module) => ({ default: module.AdminPortal }))
 );
 
 function RootRedirect() {
@@ -19,6 +27,16 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<RootRedirect />} />
+      {auth && (
+        <Route
+          path="admin-portal/*"
+          element={
+            <Suspense fallback={null}>
+              <AdminPortal />
+            </Suspense>
+          }
+        />
+      )}
       <Route path=":localeSegment" element={<LocaleLayout />}>
         <Route index element={<HomePage />} />
         {demoPage && (
@@ -27,6 +45,16 @@ export function AppRoutes() {
             element={
               <Suspense fallback={null}>
                 <DemoPage />
+              </Suspense>
+            }
+          />
+        )}
+        {auth && (
+          <Route
+            path="account"
+            element={
+              <Suspense fallback={null}>
+                <AccountPage />
               </Suspense>
             }
           />

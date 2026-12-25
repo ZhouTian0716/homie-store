@@ -14,3 +14,8 @@ test("only the web app may call the API from a browser", async ({ request }) => 
   expect(await cors("http://localhost:5173")).toBe("http://localhost:5173");
   expect(await cors("https://evil.example")).toBeUndefined();
 });
+
+test("the admin API refuses visitors", async ({ request }) => {
+  const response = await request.get("/v1/trpc/admin.stockItems.list");
+  expect(response.status()).toBe(401);
+});
