@@ -22,7 +22,11 @@ export class WebStack extends Stack {
       retain: props.envName === "prod",
       envName: props.envName,
       // Read by apps/web/src/config/api.ts.
-      webConfig: { apiUrl: props.apiUrl, demoPage: props.envName === "dev" },
+      webConfig: {
+        apiUrl: props.apiUrl,
+        demoPage: props.envName === "dev",
+        demoNotice: props.envName !== "prod",
+      },
     });
   }
 }

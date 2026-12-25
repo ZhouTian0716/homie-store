@@ -46,7 +46,7 @@ apps/
     src/pages/        Pages (home, not found)
     src/locales/      Translation files: en/, zh-CN/
     src/theme/        MUI theme (light/dark colour schemes, fonts, MUI locale packs)
-    src/config/       Brand name and demo mode
+    src/config/       Brand name and per-environment settings
     scripts/          check-locales.mjs
   api/                Express API: runs locally and on AWS Lambda
     src/app.ts        The Express app: middleware and routes
@@ -119,7 +119,7 @@ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:loca
 
 ### Brand
 
-The brand name, wordmark and the demo notice switch are in [apps/web/src/config/brand.ts](apps/web/src/config/brand.ts). Don't hard-code the brand anywhere else.
+The brand name and wordmark are in [apps/web/src/config/brand.ts](apps/web/src/config/brand.ts). Don't hard-code the brand anywhere else. The "Preview site" notice shows everywhere except prod (`demoNotice` in [infra/lib/web-stack.ts](infra/lib/web-stack.ts)).
 
 ### API (`apps/api`)
 

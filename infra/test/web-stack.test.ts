@@ -59,9 +59,17 @@ test.describe("WebStack", () => {
     });
   });
 
-  test("tells each site its API address, and shows the demo page only on dev", () => {
-    expect(webConfig("dev")).toEqual({ apiUrl: "https://api.example", demoPage: true });
-    expect(webConfig("prod")).toEqual({ apiUrl: "https://api.example", demoPage: false });
+  test("tells each site its API address, and hides the demo page and notice on prod", () => {
+    expect(webConfig("dev")).toEqual({
+      apiUrl: "https://api.example",
+      demoPage: true,
+      demoNotice: true,
+    });
+    expect(webConfig("prod")).toEqual({
+      apiUrl: "https://api.example",
+      demoPage: false,
+      demoNotice: false,
+    });
   });
 
   test("removes dev buckets but retains prod buckets", () => {

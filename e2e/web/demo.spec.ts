@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test("loads data over tRPC and axios", async ({ page }) => {
   await page.goto("/en-au/demo");
   await expect(page.getByText("demo-data: 123")).toHaveCount(2);
+  await expect(page.getByRole("note")).toContainText("Preview site");
 });
 
 test("only sends input that passes the shared schema", async ({ page }) => {
@@ -32,13 +33,14 @@ test("tells the user when the API fails", async ({ page }) => {
   await expect(page.getByText("Could not get a quote. Please try again.")).toBeVisible();
 });
 
-test("is hidden on sites that turn it off", async ({ page }) => {
+test("the demo page and notice are hidden on sites that turn them off", async ({ page }) => {
   await page.route("**/config.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
-      body: 'window.homieConfig = { apiUrl: "https://api.example", demoPage: false };',
+      body: 'window.homieConfig = { apiUrl: "https://api.example", demoPage: false, demoNotice: false };',
     })
   );
   await page.goto("/en-au/demo");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("note")).toHaveCount(0);
 });

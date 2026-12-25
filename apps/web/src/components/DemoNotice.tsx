@@ -1,11 +1,11 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
-import { brand } from "../config/brand";
+import { demoNotice } from "../config/api";
 
 export function DemoNotice() {
   const { t } = useTranslation();
-  if (!brand.demoMode) return null;
+  if (!demoNotice) return null;
 
   return (
     <Box role="note" sx={{ bgcolor: "secondary.main", color: "common.white", py: 0.75, px: 2 }}>

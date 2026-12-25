@@ -7,6 +7,8 @@ interface HomieConfig {
   apiUrl: string;
   /** Shows the API demo at /<language>/demo. */
   demoPage: boolean;
+  /** Shows the "Preview site" bar at the top of every page. */
+  demoNotice: boolean;
 }
 
 declare global {
@@ -15,4 +17,4 @@ declare global {
   }
 }
 
-export const { apiUrl, demoPage } = window.homieConfig;
+export const { apiUrl, demoPage, demoNotice } = window.homieConfig;
