@@ -41,6 +41,33 @@
     "comingSoon": "即将推出"
   },
   "footer": {
+    "shop": "选购",
+    "care": {
+      "title": "客户服务",
+      "contact": "联系我们",
+      "delivery": "配送与退换",
+      "sizeGuide": "尺寸指南",
+      "jewelleryCare": "珠宝保养",
+      "faq": "常见问题"
+    },
+    "about": {
+      "title": "关于我们",
+      "story": "品牌故事",
+      "workshops": "合作工坊",
+      "materials": "材质与品质"
+    },
+    "newsletter": {
+      "title": "抢先欣赏新品",
+      "body": "新品系列与工坊故事，发送至您的邮箱。",
+      "placeholder": "您的邮箱",
+      "submit": "订阅",
+      "comingSoon": "订阅功能即将推出，您的邮箱未被保存。"
+    },
+    "social": {
+      "instagram": "Instagram",
+      "wechat": "微信",
+      "xiaohongshu": "小红书"
+    },
     "rights": "© {{year}} {{brand}} 版权所有。",
     "privacy": "隐私政策",
     "terms": "条款"

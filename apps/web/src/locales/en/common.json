@@ -41,6 +41,33 @@
     "comingSoon": "Coming soon"
   },
   "footer": {
+    "shop": "Shop",
+    "care": {
+      "title": "Customer care",
+      "contact": "Contact us",
+      "delivery": "Delivery and returns",
+      "sizeGuide": "Size guide",
+      "jewelleryCare": "Jewellery care",
+      "faq": "FAQs"
+    },
+    "about": {
+      "title": "About us",
+      "story": "Our story",
+      "workshops": "Our workshops",
+      "materials": "Materials and quality"
+    },
+    "newsletter": {
+      "title": "Be first to see new pieces",
+      "body": "New collections and workshop stories, sent to your inbox.",
+      "placeholder": "Your email",
+      "submit": "Sign up",
+      "comingSoon": "Our newsletter is coming soon. Your email was not saved."
+    },
+    "social": {
+      "instagram": "Instagram",
+      "wechat": "WeChat",
+      "xiaohongshu": "Xiaohongshu"
+    },
     "rights": "© {{year}} {{brand}}. All rights reserved.",
     "privacy": "Privacy",
     "terms": "Terms"
