@@ -3,7 +3,10 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import type { Construct } from "constructs";
 
 export interface GithubOidcStackProps extends StackProps {
-  /** `owner/repo` allowed to deploy. */
+  /**
+   * Repository allowed to deploy, as GitHub names it in its login token:
+   * `owner@ownerId/repo@repoId`. The plain `owner/repo` is rejected by AWS.
+   */
   readonly githubRepo: string;
   /** GitHub Environments allowed to deploy (the deploy jobs run in these). */
   readonly environments: readonly string[];

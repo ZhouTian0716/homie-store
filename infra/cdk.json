@@ -5,7 +5,7 @@
     "exclude": ["test/**", "cdk.out/**"]
   },
   "context": {
-    "githubRepo": "ZhouTian0716/homie-store",
+    "githubRepo": "ZhouTian0716@76277541/homie-store@1505602343",
     "@aws-cdk/aws-s3:createDefaultLoggingPolicy": true,
     "@aws-cdk/aws-s3:serverAccessLogsUseBucketPolicy": true,
     "@aws-cdk/aws-iam:minimizePolicies": true,

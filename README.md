@@ -8,10 +8,10 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 
 **Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check and a demo) are in place. Sign-in (Cognito) and an admin portal exist on dev only, once `HomieStore-dev-Auth` is deployed. There is no database yet. The web app calls the API only on the demo page (local and dev site).
 
-| Environment | URL                                     | Deployed by                                             |
-| ----------- | --------------------------------------- | ------------------------------------------------------- |
-| `dev`       | <https://d368pbbt06kv8d.cloudfront.net> | `pnpm deploy:dev` locally, or CI on `main` once enabled |
-| `prod`      | Not deployed yet                        | Manual GitHub workflow                                  |
+| Environment | URL                                     | Deployed by                                                               |
+| ----------- | --------------------------------------- | ------------------------------------------------------------------------- |
+| `dev`       | <https://d368pbbt06kv8d.cloudfront.net> | CI on every push to `dev` once enabled (§7), or `pnpm deploy:dev` locally |
+| `prod`      | <https://dpbx60880bms7.cloudfront.net>  | CI on every push or merge to `main` once enabled (§7)                     |
 
 ---
 
@@ -66,7 +66,7 @@ infra/                AWS CDK app
   lib/constructs/     StoreSite: S3 + CloudFront + deployment for one storefront
   lib/github-oidc-stack.ts  GitHub Actions deploy role (no stored AWS keys)
   test/               CDK assertion tests
-.github/workflows/    ci.yml (checks + dev deploy), deploy-prod.yml (manual)
+.github/workflows/    ci.yml (checks, then deploys `dev` or `main` to its environment)
 Business/ Tech/       Planning documents (edited by hand; Prettier ignores them)
 Progress-Notes/       One note per round of work
 ```
@@ -228,19 +228,19 @@ To release a new version later, check out the branch you want and repeat step 3.
 
 To remove the environment: `pnpm --filter @homie/infra exec cdk destroy -c env=staging "HomieStore-staging-*"`. Every environment except `prod` deletes its bucket.
 
-These are manual deploys. CI only deploys `main` to `dev`. To deploy the new environment from CI, add a job to [ci.yml](.github/workflows/ci.yml) modelled on `deploy-dev`, create a GitHub Environment with the same name, and rerun `pnpm --filter @homie/infra deploy:github-oidc` so the deploy role trusts it (see §7).
+These are manual deploys. CI only deploys the `dev` branch to `dev` and `main` to `prod`. To deploy the new environment from CI, add its branch to the `push` trigger and the branch-to-environment expressions in [ci.yml](.github/workflows/ci.yml), create a GitHub Environment with the same name, and rerun `pnpm --filter @homie/infra deploy:github-oidc` so the deploy role trusts it (see §7).
 
 ## 7. CI/CD (GitHub Actions)
 
-- **[ci.yml](.github/workflows/ci.yml)** runs on every pull request and on `main`: install → format check → lint → typecheck → tests → translation check → web build + CDK synth.
-- **Deploy to `dev`** is a job in the same workflow. It runs on `main` only after the checks pass, and only when the `AWS_DEPLOY_ROLE_ARN` repository variable is set. It is skipped until then.
-- **[deploy-prod.yml](.github/workflows/deploy-prod.yml)** is started by hand from the Actions tab.
+- **[ci.yml](.github/workflows/ci.yml)** runs on every pull request and on pushes to `dev` and `main`: install → format check → lint → typecheck → tests → translation check → web build + CDK synth.
+- **Deploys follow the branch:** a push or merge to `dev` deploys `dev`, and one to `main` deploys `prod`. The deploy job runs only after the checks pass, and only when the `AWS_DEPLOY_ROLE_ARN` repository variable is set. It is skipped until then.
+- To redeploy without a new commit, open the run in the Actions tab and choose "Re-run all jobs".
 - CI uses GitHub OIDC, so no AWS keys are stored in GitHub. The deploy role can only assume the CDK bootstrap roles.
 
 **Enabling deploys from CI (one-off):**
 
 1. `pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:github-oidc`
-2. In GitHub, go to Settings → Environments and create `dev` and `prod`. Add required reviewers to `prod`.
+2. In GitHub, go to Settings → Environments and create `dev` and `prod`. Under "Deployment branches and tags", allow only the `dev` branch for `dev` and only `main` for `prod`. Adding required reviewers to `prod` would make each prod deploy wait for approval.
 3. Go to Settings → Secrets and variables → Actions → Variables and add `AWS_DEPLOY_ROLE_ARN` with the `DeployRoleArn` output from step 1.
 
 ## 8. Dependencies

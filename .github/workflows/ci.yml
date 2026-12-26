@@ -3,11 +3,12 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [dev, main]
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Only PR checks are cancelled by a newer commit. Stopping a deploy halfway could block the next one.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -40,16 +41,16 @@ jobs:
       - name: Build web and synthesise CDK
         run: pnpm synth
 
-  deploy-dev:
-    name: Deploy to dev
+  deploy:
+    name: Deploy to ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     needs: check
-    # Runs on main once the GitHub OIDC role exists and its ARN is saved as a repository variable.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    # Push or merge to `dev` deploys dev; to `main` deploys prod.
+    # Skipped until the GitHub OIDC role's ARN is saved as a repository variable (README §7).
+    if: github.event_name == 'push' && vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
-    environment: dev
-    concurrency:
-      group: deploy-dev
-      cancel-in-progress: false
+    environment: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+    env:
+      DEPLOY_ENV: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     permissions:
       contents: read
       id-token: write
@@ -66,4 +67,4 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ap-southeast-2
       - run: pnpm --filter @homie/web build
-      - run: pnpm --filter @homie/infra exec cdk deploy -c env=dev "HomieStore-dev-*" --require-approval never
+      - run: pnpm --filter @homie/infra exec cdk deploy -c "env=$DEPLOY_ENV" "HomieStore-$DEPLOY_ENV-*" --require-approval never

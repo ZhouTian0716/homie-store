@@ -361,8 +361,8 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 ### 3.9 CI/CD (GitHub Actions)
 
 - **On pull request:** install (pnpm, cached) → lint → typecheck → unit tests → translation key check → `cdk synth`.
-- **On merge to `main`:** deploy to `dev` automatically.
-- **Production:** manual approval (GitHub Environment protection) or a release tag deploys to `prod`.
+- **On push or merge to `dev`:** the same checks, then deploy to `dev` automatically.
+- **On push or merge to `main`:** the same checks, then deploy to `prod` automatically.
 - Uses GitHub OIDC → an IAM role with only the permissions the deploy needs. No AWS access keys stored as secrets.
 
 ### 3.10 Local development
@@ -448,11 +448,11 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 - pnpm monorepo as in §2: `apps/web`, `packages/shared` (locale list and helpers), `packages/config` (tsconfig presets), `infra`. `apps/api` and `docs/` come later.
 - **Web shell** (`apps/web`): React 18 + Vite + MUI, URL language prefix (`/en-au`, `/zh-cn`; `/` picks the saved or browser language), react-i18next with typed keys, MUI component locale packs, light/dark toggle (follows the device until clicked, then remembered), demo notice, placeholder home page. Brand name and demo mode in `src/config/brand.ts`. System fonts only (no Google Fonts).
 - **CDK** (`infra`): `HomieStore-<env>-Web` stack with a reusable `StoreSite` construct: private S3 bucket (encrypted, SSL only, public access blocked), CloudFront with Origin Access Control on the free `*.cloudfront.net` address, HTTPS redirect, HTTP/2 and 3, all edge locations (Australia is not in the cheaper price classes), SPA fallback (403/404 → `/index.html`), security headers (HSTS, nosniff, frame deny, referrer policy). Hashed `assets/*` are cached for a year; `index.html` is `no-cache` and the CDN cache is cleared on each deploy. Dev buckets are deleted with the stack; prod buckets are kept.
-- `HomieStore-GithubOidc` stack (not deployed yet): GitHub OIDC provider and a deploy role that can only assume the CDK bootstrap roles, limited to the `dev` and `prod` GitHub Environments.
-- **CI** (`.github/workflows/ci.yml`): on pull requests and `main`: format check, lint, typecheck, tests, translation key check, web build, `cdk synth`. On `main`, deploys `dev` once the `AWS_DEPLOY_ROLE_ARN` repository variable is set. `deploy-prod.yml` is manual.
+- `HomieStore-GithubOidc` stack (deployed): GitHub OIDC provider and a deploy role that can only assume the CDK bootstrap roles, limited to the `dev` and `prod` GitHub Environments.
+- **CI** (`.github/workflows/ci.yml`): on pull requests and pushes to `dev` and `main`: format check, lint, typecheck, tests, translation key check, web build, `cdk synth`. After the checks pass, a push or merge to `dev` deploys `dev`, and one to `main` deploys `prod`, once the `AWS_DEPLOY_ROLE_ARN` repository variable is set.
 - Tests: locale helpers, routing and language switching (jsdom), and CDK assertions (private bucket, OAC, SPA fallback, retention).
 
-**Deployed:** `dev` → https://d368pbbt06kv8d.cloudfront.net
+**Deployed:** `dev` → https://d368pbbt06kv8d.cloudfront.net, `prod` → https://dpbx60880bms7.cloudfront.net
 
 **Decisions and deviations**
 
@@ -460,5 +460,5 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 - No Content-Security-Policy header yet: add it once the API and Cognito addresses are known.
 - The ESLint rule that flags plain text in JSX (§3.6) is not added yet; the translation key check is.
 
-**To turn on CI deploys** (once): deploy `pnpm --filter @homie/infra deploy:github-oidc`, create GitHub Environments `dev` and `prod` (add required reviewers to `prod`), and save the `DeployRoleArn` output as the repository variable `AWS_DEPLOY_ROLE_ARN`.
+**To turn on CI deploys** (once): deploy `pnpm --filter @homie/infra deploy:github-oidc` (done), create GitHub Environments `dev` and `prod` (allow only the `dev` branch to deploy to `dev`, and only `main` to `prod`), and save the `DeployRoleArn` output as the repository variable `AWS_DEPLOY_ROLE_ARN`.
 
