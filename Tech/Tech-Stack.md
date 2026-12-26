@@ -7,27 +7,25 @@
 
 ## 1. Summary
 
-| Layer | Choice | Notes |
-| --- | --- | --- |
-| Language | **TypeScript** everywhere | One language across web, API, infra and shared types |
-| Package manager | **pnpm 12** (workspaces), run through Corepack | One monorepo. pnpm's supply-chain defaults stay on: new releases wait a day, and install scripts run only for packages listed in `allowBuilds` |
-| Frontend | **React 18.3 + Vite 8 + MUI 9** | SPA; React Router 7 (v8 needs React 19); TanStack Query + tRPC client for API calls; light/dark mode via MUI colour schemes |
-| Internationalisation | **react-i18next** + built-in `Intl` APIs + MUI locale packs | en-AU, zh-CN (en-US ready, market off) |
-| Auth | **AWS Cognito** | User pool, `admin` group; Amplify Auth (v6, modular) on the client |
-| API | **tRPC 11** inside **Express**, on **AWS Lambda** | Behind API Gateway (HTTP API). tRPC for our own web app; REST for webhooks, health checks and outside callers. Cognito tokens are checked in the API (§3.2) |
-| Database | **DynamoDB** | Single-table design, on-demand billing |
-| Media | **S3 + CloudFront** | Presigned uploads from the admin UI |
-| Web hosting | **S3 + CloudFront** | One distribution per storefront subdomain |
-| DNS / TLS | **Route 53 + ACM** (after the MVP review) | MVP uses the free AWS addresses (`*.cloudfront.net`, `*.execute-api...amazonaws.com`) with AWS's own TLS. Custom domain added later by config (Business Plan Q15) |
-| Infrastructure as code | **AWS CDK v2** (TypeScript) | All resources in this repo |
-| Events (for later stages) | **EventBridge** custom bus | Lets payments/comms/delivery plug in later |
-| Payments (Stage 2, designed now) | **Stripe** (AU; US later), **WeChat Pay + Alipay** (CN) | Behind one `PaymentProvider` interface |
-| CI/CD | **GitHub Actions** + AWS OIDC | No long-lived AWS keys in GitHub |
-| Validation | **Zod 4** | Each schema is written once in `packages/shared` and used by the forms, the API and the TypeScript types |
-| Testing | **Playwright** for everything | Unit tests next to the code (no browser); end-to-end tests in `e2e/` against the real web app and API |
-| Lint/format | ESLint 10 (flat config) + typescript-eslint + Prettier | TypeScript is pinned to **6.0.x**: typescript-eslint does not support TS 7 yet |
-| Runtime | **Node.js 22.x** (Lambda `nodejs22.x`; `.nvmrc` locally and in CI) | Move to the next LTS when Lambda supports it |
-| Region | **ap-southeast-2** (Sydney) | ACM certs for CloudFront in `us-east-1` |
+- [x] **Language:** TypeScript everywhere. One language across web, API, infra and shared types
+- [x] **Package manager:** pnpm 12 (workspaces), run through Corepack. One monorepo. pnpm's supply-chain defaults stay on: new releases wait a day, and install scripts run only for packages listed in `allowBuilds`
+- [x] **Frontend:** React 18.3 + Vite 8 + MUI 9. SPA; React Router 7 (v8 needs React 19); TanStack Query + tRPC client for API calls; light/dark mode via MUI colour schemes
+- [x] **Internationalisation:** react-i18next + built-in `Intl` APIs + MUI locale packs. en-AU, zh-CN (en-US ready, market off)
+- [x] **Auth:** AWS Cognito. User pool, `admin` group; Amplify Auth (v6, modular) on the client
+- [x] **API:** tRPC 11 inside Express, on AWS Lambda. Behind API Gateway (HTTP API). tRPC for our own web app; REST for webhooks, health checks and outside callers. Cognito tokens are checked in the API (§3.2)
+- [ ] **Database:** DynamoDB. Single-table design, on-demand billing
+- [x] **Media:** S3 + CloudFront. Presigned uploads from the admin UI
+- [x] **Web hosting:** S3 + CloudFront. One distribution per storefront subdomain
+- [ ] **DNS / TLS:** Route 53 + ACM (after the MVP review). MVP uses the free AWS addresses (`*.cloudfront.net`, `*.execute-api...amazonaws.com`) with AWS's own TLS. Custom domain added later by config (Business Plan Q15)
+- [x] **Infrastructure as code:** AWS CDK v2 (TypeScript). All resources in this repo
+- [ ] **Events (for later stages):** EventBridge custom bus. Lets payments/comms/delivery plug in later
+- [ ] **Payments (Stage 2, designed now):** Stripe (AU; US later), WeChat Pay + Alipay (CN). Behind one `PaymentProvider` interface
+- [ ] **CI/CD:** GitHub Actions + AWS OIDC. No long-lived AWS keys in GitHub
+- [ ] **Validation:** Zod 4. Each schema is written once in `packages/shared` and used by the forms, the API and the TypeScript types
+- [x] **Testing:** Playwright for everything. Unit tests next to the code (no browser); end-to-end tests in `e2e/` against the real web app and API
+- [x] **Lint/format:** ESLint 10 (flat config) + typescript-eslint + Prettier. TypeScript is pinned to **6.0.x**: typescript-eslint does not support TS 7 yet
+- [x] **Runtime:** Node.js 22.x (Lambda `nodejs22.x`; `.nvmrc` locally and in CI). Move to the next LTS when Lambda supports it
+- [x] **Region:** ap-southeast-2 (Sydney). ACM certs for CloudFront in `us-east-1`
 
 ---
 
