@@ -1,6 +1,7 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import { CorsHttpMethod, HttpApi } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import type { ITableV2 } from "aws-cdk-lib/aws-dynamodb";
 import { PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { Architecture, Runtime } from "aws-cdk-lib/aws-lambda";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
@@ -17,6 +18,8 @@ export interface ApiStackProps extends StackProps {
   readonly auth?: AuthConfig;
   /** Bucket for users' files. */
   readonly userMedia?: IBucket;
+  /** The database. */
+  readonly table?: ITableV2;
 }
 
 /**
@@ -49,6 +52,7 @@ export class ApiStack extends Stack {
           COGNITO_CLIENT_ID: props.auth.clientId,
         }),
         ...(props.userMedia && { USER_MEDIA_BUCKET: props.userMedia.bucketName }),
+        ...(props.table && { TABLE_NAME: props.table.tableName }),
       },
       bundling: { minify: true, sourceMap: true, target: "node22" },
     });
@@ -72,6 +76,9 @@ export class ApiStack extends Stack {
     // Signed links can do only what the API itself may do.
     props.userMedia?.grantPut(apiFunction, "users/*");
     props.userMedia?.grantDelete(apiFunction, "users/*");
+
+    // Read only, until the API has something to save.
+    props.table?.grantReadData(apiFunction);
 
     this.httpApi = new HttpApi(this, "HttpApi", {
       apiName: `homie-store-${props.envName}`,

@@ -1,0 +1,156 @@
+import {
+  buyingOptionsSchema,
+  fulfilmentSchema,
+  moneySchema,
+  productStatusSchema,
+} from "@homie/shared/schemas/catalogue";
+import { z } from "zod";
+
+// What is stored in the table (Tech Stack §3.3). Keys are added in items.ts.
+
+/** Text per language. `en` is always there, and is what missing translations fall back to. */
+const textSchema = z.object({
+  en: z.string().min(1),
+  "zh-CN": z.string().min(1).optional(),
+  "en-US": z.string().min(1).optional(),
+});
+export type Text = z.infer<typeof textSchema>;
+
+const localeSchema = z.enum(["en-AU", "zh-CN", "en-US"]);
+const marketIdSchema = z.enum(["AU", "CN"]);
+const idSchema = z.ulid();
+const slugSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+const recordFields = {
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  /** Written by the seed script. `--reset` deletes only these. */
+  demo: z.boolean().optional(),
+};
+
+export const marketSchema = z.object({
+  entityType: z.literal("Market"),
+  marketId: marketIdSchema,
+  name: textSchema,
+  enabled: z.boolean(),
+  currency: moneySchema.shape.currency,
+  locales: localeSchema.array().min(1),
+  defaultLocale: localeSchema,
+  taxDisplay: z.enum(["inclusive", "exclusive"]),
+  paymentProviders: z.enum(["stripe", "wechatpay", "alipay"]).array(),
+  pricing: z.discriminatedUnion("mode", [
+    z.object({ mode: z.literal("manual") }),
+    z.object({
+      mode: z.literal("converted"),
+      baseCurrency: moneySchema.shape.currency,
+      /** A decimal as text, so it is exact: "4.62" means 1 AUD = 4.62 CNY. */
+      rate: z.string().regex(/^\d+(\.\d+)?$/),
+      /** In minor units: round up to a multiple of `step`, then add `endWith`. */
+      rounding: z.object({ step: z.number().int().positive(), endWith: z.number().int() }),
+      rateUpdatedAt: z.iso.datetime(),
+    }),
+  ]),
+  ...recordFields,
+});
+export type Market = z.infer<typeof marketSchema>;
+
+export const storeSchema = z.object({
+  entityType: z.literal("Store"),
+  storeId: slugSchema,
+  /** The API treats a `planned` store as if it did not exist. */
+  status: z.enum(["active", "planned"]),
+  name: textSchema,
+  subdomain: slugSchema,
+  branding: z.object({ wordmark: z.string() }),
+  markets: marketIdSchema.array().min(1),
+  defaultMarket: marketIdSchema,
+  buyingOptions: z.partialRecord(marketIdSchema, buyingOptionsSchema),
+  /** Null until the company is registered (Business Plan Q17, Q19). */
+  business: z.object({
+    legalName: z.string().nullable(),
+    tradingName: z.string(),
+    owners: z.string().array(),
+    registration: z.object({ type: z.string(), number: z.string() }).nullable(),
+    taxId: z.string().nullable(),
+    address: z.string().nullable(),
+    email: z.string().nullable(),
+  }),
+  demoMode: z.boolean(),
+  ...recordFields,
+});
+export type Store = z.infer<typeof storeSchema>;
+
+const attributeSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("option"),
+    id: z.string(),
+    label: textSchema,
+    options: z.object({ value: z.string(), label: textSchema }).array().min(1),
+  }),
+  z.object({ type: z.literal("number"), id: z.string(), label: textSchema }),
+]);
+export type Attribute = z.infer<typeof attributeSchema>;
+
+export const categorySchema = z.object({
+  entityType: z.literal("Category"),
+  storeId: slugSchema,
+  categoryId: idSchema,
+  parentId: idSchema.nullable(),
+  slug: slugSchema,
+  name: textSchema,
+  sortOrder: z.number().int(),
+  /** What products here can have. Subcategories inherit these and add their own. */
+  attributes: attributeSchema.array(),
+  ...recordFields,
+});
+export type Category = z.infer<typeof categorySchema>;
+
+export const productSchema = z.object({
+  entityType: z.literal("Product"),
+  storeId: slugSchema,
+  productId: idSchema,
+  categoryId: idSchema,
+  slug: slugSchema,
+  status: productStatusSchema,
+  name: textSchema,
+  description: textSchema,
+  markets: marketIdSchema.array().min(1),
+  /** The same for every variant. What differs between variants is in their `options` instead. */
+  attributes: z.record(z.string(), z.union([z.string(), z.number()])),
+  trade: z.object({
+    minOrderQty: z.number().int().positive(),
+    leadTimeDays: z.number().int().positive(),
+    customOptions: z.enum(["logo", "packaging", "metalColour", "engraving"]).array(),
+  }),
+  /** Private: never send this to shoppers. */
+  supplierId: idSchema.optional(),
+  ...recordFields,
+});
+export type Product = z.infer<typeof productSchema>;
+
+/** One version of a product that can be bought, such as "platinum, size 6". Not one physical piece. */
+export const variantSchema = z
+  .object({
+    entityType: z.literal("Variant"),
+    storeId: slugSchema,
+    productId: idSchema,
+    variantId: idSchema,
+    sku: z.string().regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/),
+    options: z.record(z.string(), z.string()),
+    /** Without this or a price for the market, the price is "on request". */
+    basePrice: moneySchema.optional(),
+    /** Set by hand per market. These always win. */
+    prices: z.partialRecord(marketIdSchema, moneySchema).optional(),
+    fulfilment: fulfilmentSchema,
+    /** How many pieces are on the shelf. Only for `stock`. */
+    stock: z.number().int().nonnegative().optional(),
+    weightGrams: z.number().positive().optional(),
+    ...recordFields,
+  })
+  .refine(({ fulfilment, stock }) => (fulfilment === "stock") === (stock !== undefined), {
+    path: ["stock"],
+    message: "Ready stock needs a quantity, and made to order must not have one",
+  });
+export type Variant = z.infer<typeof variantSchema>;
+
+export type Entity = Market | Store | Category | Product | Variant;

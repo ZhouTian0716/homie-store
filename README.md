@@ -6,7 +6,7 @@ Online store platform for a jewellery sourcing and trading business (Australia a
 - Architecture and decisions: [Tech stack](Tech/Tech-Stack.md)
 - What has been done so far: [Progress notes](Progress-Notes/)
 
-**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check and a demo) are in place. Sign-in (Cognito) and an admin portal exist on dev only, once `HomieStore-dev-Auth` is deployed. There is no database yet. The web app calls the API only on the demo page (local and dev site).
+**Current stage:** Stage 1, round 1. The repository, CI, the web app shell, the CDK hosting and a minimal API (health check and a demo) are in place. Sign-in (Cognito) and an admin portal exist on dev only, once `HomieStore-dev-Auth` is deployed. The database (DynamoDB) holds a demo catalogue, shown in the admin portal under Products. The storefront does not use it yet. The web app calls the API only on the demo page (local and dev site).
 
 | Environment | URL                                     | Deployed by                                                               |
 | ----------- | --------------------------------------- | ------------------------------------------------------------------------- |
@@ -53,6 +53,8 @@ apps/
     src/local.ts      Local entry point (listens on port 3000)
     src/lambda.ts     Lambda entry point
     src/modules/      One folder per business area (health and demo for now)
+    src/db/           Database: record shapes, keys and the table client
+    seed/             Demo catalogue and the script that loads it
     src/trpc/         tRPC setup and the list of routers
     src/middleware/   Request logging, errors, no-store caching
 packages/
@@ -90,6 +92,7 @@ Run from the repo root.
 | `pnpm build`                        | Build every package that has a build (currently the web app → `apps/web/dist`)       |
 | `pnpm synth`                        | Build the web app, then synthesise the CDK app for `dev`                             |
 | `pnpm deploy:dev`                   | Build the web app and deploy the `dev` website and API                               |
+| `pnpm seed:dev`                     | Add missing demo records to the `dev` database (see §5, Database)                    |
 
 Run one package's script with a filter, for example `pnpm --filter @homie/web build`.
 
@@ -153,6 +156,25 @@ Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example
 - **Profile pictures** are public to view but need a presigned link to upload ([user-media.ts](apps/api/src/lib/user-media.ts) has the folder structure). For `pnpm dev`, set `USER_MEDIA_BUCKET` in [apps/api/local.env](apps/api/local.env) and `userMediaUrl` in [config.js](apps/web/public/config.js); the API signs links with your own AWS login.
 - Browser tests use a stand-in for Cognito ([e2e/web/fake-cognito.ts](e2e/web/fake-cognito.ts)).
 
+### Database and demo data
+
+One DynamoDB table per environment, `homie-store-<env>`. The design is in [Tech-Stack.md §3.3](Tech/Tech-Stack.md).
+
+- **Where things are:** record shapes in [entities.ts](apps/api/src/db/entities.ts), keys in [items.ts](apps/api/src/db/items.ts), demo data in [apps/api/seed](apps/api/seed). Only repositories read the table.
+- `pnpm dev` uses the **dev** table with your own AWS login.
+- The public queries keep results in memory for a minute, so changes can take that long to show. The admin portal always reads the latest.
+
+| Command                   | What it does                                                          |
+| ------------------------- | --------------------------------------------------------------------- |
+| `pnpm seed:dev`           | Adds missing demo records. Never changes existing ones                |
+| `pnpm seed:dev --reset`   | Deletes all demo records, with any edits to them, and adds them again |
+| `pnpm seed:dev --dry-run` | Checks the demo data and counts it. Writes nothing                    |
+| `pnpm seed:prod`          | The same for prod. `--reset` also needs `--yes`                       |
+
+**Changing the data model:** edit `entities.ts` (and `items.ts` for keys), update the seed files, then run `pnpm seed:dev --reset`. Demo records are found by their `demo: true` field, so records you added yourself stay, and need changing separately.
+
+**A new environment** (such as prod): deploy it first, then run its seed command once.
+
 ### Tests (Playwright)
 
 | Kind       | Where                                                       | Use it for                                             |
@@ -180,6 +202,7 @@ Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example
   - Browsers may call it only from the sites listed in `webOrigins` in [infra/lib/config.ts](infra/lib/config.ts).
   - Logs are kept for 30 days.
 - **`HomieStore-<env>-Auth`**: the Cognito user pool, its `admin` group and the web app client.
+- **`HomieStore-<env>-Data`**: the DynamoDB table. In `prod` it is backed up, protected from deletion, and kept if the stack is deleted.
 - **`HomieStore-<env>-Media`**: the bucket for users' files. Only profile pictures are public.
 - **`HomieStore-GithubOidc`** is account-wide and deployed once by hand (see §7).
 - The web app must be built before synth or deploy. CDK stops with a clear error if `apps/web/dist` is missing. The root `pnpm synth` and `pnpm deploy:dev` scripts build it first.

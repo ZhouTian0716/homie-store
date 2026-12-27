@@ -10,6 +10,10 @@ export function createContext({ req, res }: CreateExpressContextOptions) {
     requestId: res.locals.requestId as string,
     /** Not checked yet: only `customerProcedure` and `adminProcedure` do that. */
     accessToken: scheme === "Bearer" ? token : undefined,
+    // As sent, not checked yet: `storeProcedure` does that.
+    storeId: req.get("X-Store-Id"),
+    marketId: req.get("X-Market"),
+    acceptLanguage: req.get("Accept-Language"),
   };
 }
 

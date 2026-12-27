@@ -17,6 +17,8 @@
     "test:unit": "playwright test -c playwright.unit.config.ts",
     "test:e2e": "playwright test",
     "check:locales": "pnpm --filter @homie/web check:locales",
+    "seed:dev": "pnpm --filter @homie/api seed --env dev",
+    "seed:prod": "pnpm --filter @homie/api seed --env prod",
     "synth": "pnpm --filter @homie/web build && pnpm --filter @homie/infra synth",
     "deploy:dev": "pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:dev",
     "deploy:prod": "pnpm --filter @homie/web build && pnpm --filter @homie/infra deploy:prod"

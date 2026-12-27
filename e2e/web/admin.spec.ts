@@ -23,6 +23,22 @@ test("opens stock items from the sidebar and searches them", async ({ page }) =>
   await expect(page.getByText("1-1 of 1")).toBeVisible();
 });
 
+test("shows a product's variants, and finds products by SKU", async ({ page }) => {
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  const ring = page.getByRole("row", { name: /Test Solitaire Ring/ });
+  await expect(ring).toContainText("$1,299");
+  await expect(ring).toContainText("¥6,009");
+
+  await ring.getByRole("button", { name: "Expand" }).click();
+  const variants = page.getByRole("table", { name: "Variants of Test Solitaire Ring" });
+  await expect(variants.getByRole("row", { name: /RNG-TEST-PT-7/ })).toContainText("Ready stock");
+
+  await page.getByRole("searchbox", { name: "Search products" }).fill("BRC-TEST-SS");
+  await expect(page.getByText("1-1 of 1")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Test Cuff/ })).toContainText("On request");
+});
+
 test("filters stock items by several materials", async ({ page }) => {
   await page.goto("/admin-portal/stock-items");
   await signIn(page, admin);

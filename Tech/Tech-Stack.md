@@ -180,7 +180,7 @@ One table with `PK`/`SK` and two GSIs, on-demand billing, point-in-time recovery
 | Store | `STORE#<storeId>` | `META` | | |
 | Category | `STORE#<storeId>` | `CAT#<categoryId>` | | |
 | Product | `PRODUCT#<productId>` | `META` | `STORE#<storeId>#CAT#<categoryId>` / `<status>#<createdAt>` | `STORE#<storeId>#SLUG` / `<slug>` |
-| Variant | `PRODUCT#<productId>` | `VAR#<variantId>` | | |
+| Variant | `PRODUCT#<productId>` | `VAR#<variantId>` | `STORE#<storeId>#VARIANT` / `<sku>` | |
 | Customer profile | `USER#<cognitoSub>` | `PROFILE` | | |
 | Cart item | `USER#<cognitoSub>` | `CART#<storeId>#<marketId>#<variantId>` | | |
 | Supplier | `STORE#<storeId>` | `SUPPLIER#<supplierId>` | | |
@@ -220,6 +220,7 @@ Main access patterns:
 - Market config: `PK=MARKET#id` (all markets are cached; there are only a few)
 - Category tree for a store: `PK=STORE#id, begins_with(SK, CAT#)`
 - Products in a category, newest first: GSI1 query, `begins_with(SK, PUBLISHED#)`, then filter by `markets` contains the current market
+- All variants of a store, or one by SKU: GSI1 `STORE#id#VARIANT`. Without it, a product list would need one query per product
 - Product by slug: GSI2
 - Product + all variants: `PK=PRODUCT#id`
 - Customer's cart for a store + market: `PK=USER#sub, begins_with(SK, CART#<storeId>#<marketId>#)`
@@ -236,11 +237,14 @@ Conventions:
 - **Supplier data is private.** Public product responses are built from an allow-list of fields, so `supplierId` and supplier details can never leak to buyers. A test checks this.
 - A variant price may be absent for a market, meaning "price on request" (wholesale).
 - **Custom design attachments** go to `users/<sub>/requests/<requestId>/` in the private user media bucket (§3.5). They are never served by the public media CloudFront distribution: admins view them through short-lived signed URLs. Uploads that are never attached to a request are deleted by an S3 lifecycle rule after 1 day.
-- **Price resolution** happens on the server only (`products/pricing.ts`): manual market price if set → else base price × market rate, then rounded → else "on request". The web app never converts. Responses say which was used, and orders (Stage 2) will snapshot the price and rate.
+- **Price resolution** happens on the server only (`products/pricing.ts`): manual market price if set → else the base price as it is, if it is already in the market's currency (AUD in Australia) → else base price × market rate, then rounded → else "on request". The web app never converts. Responses say which was used, and orders (Stage 2) will snapshot the price and rate.
 - **Search and filters (Business Plan Q4, Q5, Q6): built in, no search service.** The catalogue is small (about 20 categories, a few hundred products, several variants each), so the `search` module keeps a compact **catalogue snapshot** per store + market + locale in Lambda memory. It is built from one DynamoDB query, cached for 60 seconds, and dropped when a `product.published`/`product.updated` event arrives. From that snapshot:
   - **Keyword search:** normalised text (lower case, accents removed, full-width → half-width) over name, description, category names, attribute and option labels, and SKUs, in the active language plus English. Chinese uses **substring and 2-character n-gram matching**, which works well at this size without a word-splitting engine. Results are ranked by field (name > category/options > description).
   - **Multi-option filters and facets:** filter values come from category attributes and variant options. A product matches when **any of its variants** matches all selected options (e.g. "rose gold" + "size 7" must be the same variant). Facet counts are worked out in the same pass.
   - The search module has one interface, so OpenSearch Serverless or a hosted search service can replace it if the catalogue ever grows a lot (not expected).
+
+- **Metal can sit on the product or on its variants.** If a product comes in one metal, `metal` is in the product's `attributes`. If shoppers can choose, it is in each variant's `options`. Filters look at both.
+- **Category attributes are inherited:** the parent "All jewellery" holds metal, gemstone, carats and collection; each category under it adds its own (style, ring size, length).
 
 > The full data model with example items goes in `docs/data-model.md` before coding starts.
 
@@ -343,7 +347,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | Stack | Resources | Notes |
 | --- | --- | --- |
 | `DnsStack` | Route 53 hosted zone, ACM certs (us-east-1 for CloudFront) | **Not deployed for the MVP.** Added when a domain is bought; other stacks take an optional domain from config |
-| `DataStack` | DynamoDB table, product image bucket | `RemovalPolicy.RETAIN` in prod |
+| `DataStack` | DynamoDB table (built); product image bucket (planned) | `RemovalPolicy.RETAIN`, deletion protection and backups in prod |
 | `MediaStack` | Bucket for users' files | Built. `RemovalPolicy.RETAIN` in prod |
 | `AuthStack` | Cognito user pool, client, admin group, triggers (post-confirmation, custom message) | |
 | `ApiStack` | Lambda (Express + tRPC), HTTP API, EventBridge bus | Bundled with `NodejsFunction` (esbuild) |
@@ -367,7 +371,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 
 - `pnpm dev` runs the Vite web app and the Express API (via `tsx watch`) together.
 - Local API points at the **dev** DynamoDB/Cognito/S3 by default. Optionally DynamoDB Local in Docker for offline work.
-- A seed script loads the markets (AU manual pricing; CN converted from AUD with rounding; US off), the `jewellery` store (demo mode on), sample suppliers, and the **AI-generated demo catalogue** (products, translations, prices, trade info and images; Business Plan Q23) from a `seed/demo/` folder: about 20 categories and 100–200 products, each with several variants (Business Plan Q5, Q6). A matching script wipes demo data, so real products can replace it.
+- A seed script loads the markets (AU manual pricing; CN converted from AUD with rounding; US off), the `jewellery` store (demo mode on), sample suppliers, and the **AI-generated demo catalogue** (products, translations, prices, trade info and images; Business Plan Q23) from `apps/api/seed` (**built** for markets, stores, categories, 50 products and their variants; no suppliers or images yet): about 20 categories and 100–200 products, each with several variants (Business Plan Q5, Q6). `pnpm seed:dev --reset` deletes and re-adds the demo records only. Removing them for good, so real products can replace them, is not built yet.
 - `.env.example` files document all config. No secrets are committed.
 
 ---
@@ -460,3 +464,17 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 
 **To turn on CI deploys** (once): deploy `pnpm --filter @homie/infra deploy:github-oidc` (done), create GitHub Environments `dev` and `prod` (allow only the `dev` branch to deploy to `dev`, and only `main` to `prod`), and save the `DeployRoleArn` output as the repository variable `AWS_DEPLOY_ROLE_ARN`.
 
+### Database round (2026-12-28): table, first queries and demo catalogue
+
+**Built**
+
+- `HomieStore-<env>-Data` stack: one table, `homie-store-<env>`, with GSI1 and GSI2 (§3.3). Deployed to `dev`.
+- Public queries: `stores.get`, `markets.list`, `categories.tree` and `products.list` (filters, facet counts, price range, sorting, paging). `products.search` is next.
+- `admin.products.list` (not in the §3.2 draft) feeds the new **Products** page in the admin portal, where each product expands to its variants.
+- Seed: 2 markets, 2 stores (`pets` is planned only and not served), 5 categories, 50 products and 266 variants.
+
+**Decisions**
+
+- Record shapes are in `apps/api/src/db/entities.ts`, and all keys are built in `apps/api/src/db/items.ts`.
+- The API may only read the table until it has something to save.
+- The storefront does not call these queries yet, and the web app does not send `X-Store-Id` or `X-Market`. Without them the API uses the `jewellery` store and its default market.

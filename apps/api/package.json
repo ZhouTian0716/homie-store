@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev": "tsx watch --env-file=local.env src/local.ts",
+    "seed": "tsx seed/run.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

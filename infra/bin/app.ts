@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { ApiStack } from "../lib/api-stack";
 import { AuthStack } from "../lib/auth-stack";
 import { envNames, isEnvName, projectTag, region } from "../lib/config";
+import { DataStack } from "../lib/data-stack";
 import { GithubOidcStack } from "../lib/github-oidc-stack";
 import { MediaStack } from "../lib/media-stack";
 import { WebStack } from "../lib/web-stack";
@@ -33,11 +34,20 @@ const mediaStack = new MediaStack(app, `HomieStore-${envName}-Media`, {
 Tags.of(mediaStack).add("env", envName);
 Tags.of(mediaStack).add("stage", "1");
 
+const dataStack = new DataStack(app, `HomieStore-${envName}-Data`, {
+  env: awsEnv,
+  envName,
+  description: `homie-store database (${envName})`,
+});
+Tags.of(dataStack).add("env", envName);
+Tags.of(dataStack).add("stage", "1");
+
 const api = new ApiStack(app, `HomieStore-${envName}-Api`, {
   env: awsEnv,
   envName,
   auth: authStack.auth,
   userMedia: mediaStack.userMedia,
+  table: dataStack.table,
   description: `homie-store API (${envName})`,
 });
 Tags.of(api).add("env", envName);

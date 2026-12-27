@@ -7,6 +7,7 @@ import { sessionQuery } from "../lib/auth";
 import { AdminLayout } from "./AdminLayout";
 import { AdminHomePage } from "./pages/AdminHomePage";
 import { AdminNotFoundPage } from "./pages/AdminNotFoundPage";
+import { ProductsPage } from "./pages/ProductsPage";
 import { StockItemsPage } from "./pages/StockItemsPage";
 import { UsersPage } from "./pages/UsersPage";
 
@@ -33,6 +34,7 @@ export function AdminPortal() {
     <Routes>
       <Route element={<AdminLayout />}>
         <Route index element={<AdminHomePage />} />
+        <Route path="products" element={<ProductsPage />} />
         <Route path="stock-items" element={<StockItemsPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="*" element={<AdminNotFoundPage />} />

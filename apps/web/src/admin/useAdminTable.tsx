@@ -11,6 +11,7 @@ import {
   useMaterialReactTable,
   type MRT_ColumnDef,
   type MRT_RowData,
+  type MRT_TableOptions,
 } from "material-react-table";
 
 interface AdminTableOptions<T extends MRT_RowData> {
@@ -23,6 +24,10 @@ interface AdminTableOptions<T extends MRT_RowData> {
     "data" | "isPending" | "isFetching" | "isError" | "refetch"
   >;
   getRowId: (row: T) => string;
+  /** IDs of columns that start hidden. Admins can show them, and search still looks in them. */
+  hiddenColumns?: string[];
+  /** Content under a row when it is expanded. */
+  renderDetailPanel?: MRT_TableOptions<T>["renderDetailPanel"];
 }
 
 const noRows: never[] = [];
@@ -33,6 +38,8 @@ export function useAdminTable<T extends MRT_RowData>({
   columns,
   query,
   getRowId,
+  hiddenColumns = [],
+  renderDetailPanel,
 }: AdminTableOptions<T>) {
   return useMaterialReactTable<T>({
     columns,
@@ -46,6 +53,7 @@ export function useAdminTable<T extends MRT_RowData>({
       ? { severity: "error", children: `Could not load the ${name}. Please try again.` }
       : undefined,
     getRowId,
+    renderDetailPanel,
     enableFacetedValues: true, // fills the filter choices from the data
     enableStickyHeader: true,
     enableFullScreenToggle: false,
@@ -74,6 +82,7 @@ export function useAdminTable<T extends MRT_RowData>({
       density: "compact",
       pagination: { pageIndex: 0, pageSize: 25 },
       showGlobalFilter: true,
+      columnVisibility: Object.fromEntries(hiddenColumns.map((id) => [id, false])),
     },
     // Material React Table 3 sets its search icon and clear button in a way MUI 9 ignores.
     muiSearchTextFieldProps: {

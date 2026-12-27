@@ -1,5 +1,6 @@
 import type { User } from "../../packages/shared/src/schemas/user.js";
 import type { Page } from "@playwright/test";
+import type { AdminProduct } from "../../packages/shared/src/schemas/catalogue.js";
 import { listStockItems } from "../../apps/api/src/modules/stock-items/service.js";
 
 const clientId = "test-client";
@@ -125,6 +126,57 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
       json: [{ result: { data: listStockItems() } }],
     });
   });
+
+  const solitaire = {
+    productId: "product-1",
+    slug: "test-solitaire-ring",
+    name: "Test Solitaire Ring",
+    nameZh: "测试单钻戒指",
+    category: "Rings",
+    metals: ["Platinum 950"],
+    collection: null,
+    status: "published",
+    markets: ["AU", "CN"],
+    variants: ["6", "7"].map((size) => ({
+      variantId: `variant-${size}`,
+      sku: `RNG-TEST-PT-${size}`,
+      options: `US ${size}`,
+      prices: [
+        { marketId: "AU", price: { amount: 129900, currency: "AUD" }, source: "base" },
+        { marketId: "CN", price: { amount: 600900, currency: "CNY" }, source: "converted" },
+      ],
+      fulfilment: "stock",
+      stock: Number(size),
+      weightGrams: 4.2,
+    })),
+    createdAt: "2026-12-01T00:00:00.000Z",
+  } satisfies AdminProduct;
+  const cuff = {
+    ...solitaire,
+    productId: "product-2",
+    slug: "test-cuff",
+    name: "Test Cuff",
+    category: "Bracelets",
+    status: "draft",
+    markets: ["AU"],
+    variants: [
+      {
+        variantId: "variant-cuff",
+        sku: "BRC-TEST-SS-17",
+        options: "17 cm",
+        prices: [{ marketId: "AU", price: null, source: null }],
+        fulfilment: "madeToOrder",
+        stock: null,
+        weightGrams: null,
+      },
+    ],
+  } satisfies AdminProduct;
+  await page.route("**/v1/trpc/admin.products.list*", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: [{ result: { data: [solitaire, cuff] } }],
+    })
+  );
 
   const jam = {
     id: "user-1",
