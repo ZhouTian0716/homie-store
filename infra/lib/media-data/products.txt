@@ -1,0 +1,11 @@
+We want to store ai generated media contents.
+
+image folder
+- To have high resolution pictures, max size 5 mb per picture.
+- Product has similar design but picture has our unified background style, product shapes reference from https://www.tiffany.com.au
+- In categories folder. Each categories please have 3 pictures as initial demo for me to preview.
+- In collection folder. We simulating we have two product line, so a consistent but 5 price levels gradually increasing products. reference from https://www.tiffany.com.au/high-jewelry/blue-book/2026-hidden-garden/
+- Allowed material like high quality silver, gold, platinum, diamon
+- Each generated image named with a unique product name.
+
+
