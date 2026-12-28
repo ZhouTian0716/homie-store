@@ -1,19 +1,16 @@
 import {
   buyingOptionsSchema,
   fulfilmentSchema,
+  mediaListSchema,
   moneySchema,
   productStatusSchema,
+  productTagSchema,
+  textSchema,
 } from "@homie/shared/schemas/catalogue";
 import { z } from "zod";
 
 // What is stored in the table (Tech Stack §3.3). Keys are added in items.ts.
 
-/** Text per language. `en` is always there, and is what missing translations fall back to. */
-const textSchema = z.object({
-  en: z.string().min(1),
-  "zh-CN": z.string().min(1).optional(),
-  "en-US": z.string().min(1).optional(),
-});
 export type Text = z.infer<typeof textSchema>;
 
 const localeSchema = z.enum(["en-AU", "zh-CN", "en-US"]);
@@ -122,6 +119,10 @@ export const productSchema = z.object({
     leadTimeDays: z.number().int().positive(),
     customOptions: z.enum(["logo", "packaging", "metalColour", "engraving"]).array(),
   }),
+  /** Shared by all variants. */
+  media: mediaListSchema.optional(),
+  /** Internal: for admins only. */
+  tags: productTagSchema.array().optional(),
   /** Private: never send this to shoppers. */
   supplierId: idSchema.optional(),
   ...recordFields,
@@ -145,6 +146,8 @@ export const variantSchema = z
     /** How many pieces are on the shelf. Only for `stock`. */
     stock: z.number().int().nonnegative().optional(),
     weightGrams: z.number().positive().optional(),
+    /** Only what is specific to this variant, such as its metal colour. */
+    media: mediaListSchema.optional(),
     ...recordFields,
   })
   .refine(({ fulfilment, stock }) => (fulfilment === "stock") === (stock !== undefined), {

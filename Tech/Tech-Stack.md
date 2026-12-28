@@ -282,13 +282,14 @@ Two buckets per environment:
 - The browser crops pictures to a 512 px square JPEG first, which also removes hidden photo data such as the location.
 - One folder per user makes it easy to delete everything when someone closes their account.
 
-**Product images** (planned): public content, so it is served and cached by a CDN.
+**Product images and videos** (planned; the `media` fields on products and variants are built): public content, so it is served and cached by a CDN.
 
 - Private S3 bucket, served only through CloudFront (Origin Access Control), at its default CloudFront address for the MVP and `media.<domain>` later.
 - The admin UI asks the API for a **presigned PUT URL** and then uploads straight to S3, so the Lambda never handles file data.
-- Key layout: `stores/<storeId>/products/<productId>/<imageId>.<ext>`.
+- Key layout: `stores/<storeId>/products/<productId>/<fileId>.<ext>`.
+- Products and variants each have an optional `media` list of images and videos (`mediaSchema` in `packages/shared/src/schemas/catalogue.ts`), in display order. Product media is shared by all variants; variant media is only what is specific to that variant. Records store the path, not the full address.
 - Image resizing: Stage 1 uploads web-ready images (resized client-side to max 2000px, WebP/JPEG). Later, add on-the-fly resizing without changing stored keys.
-- Image alt text is stored per language.
+- Each item has a `type`, a `path`, `isCover` (exactly one per list) and an optional `description` per language, also used as alt text.
 
 ### 3.6 Frontend (React 18 + Vite + MUI)
 

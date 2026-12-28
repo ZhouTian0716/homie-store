@@ -1,36 +1,14 @@
-import type { AdminProduct, Money } from "@homie/shared/schemas/catalogue";
+import type { AdminProduct } from "@homie/shared/schemas/catalogue";
 import { formatDate } from "@homie/shared/dates";
-import {
-  Chip,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Typography,
-} from "@mui/material";
+import { Chip, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { MaterialReactTable, type MRT_ColumnDef } from "material-react-table";
 import { trpc } from "../../lib/trpc";
+import { VariantTable } from "../components/VariantTable";
+import { formatMoney } from "../formatMoney";
 import { useAdminTable } from "../useAdminTable";
 
-const formats = {
-  AUD: new Intl.NumberFormat("en-AU", {
-    style: "currency",
-    currency: "AUD",
-    maximumFractionDigits: 0,
-  }),
-  CNY: new Intl.NumberFormat("zh-CN", {
-    style: "currency",
-    currency: "CNY",
-    maximumFractionDigits: 0,
-  }),
-};
-const formatMoney = ({ amount, currency }: Money) => formats[currency].format(amount / 100);
-
 const statusLabels = { draft: "Draft", published: "Published", archived: "Archived" };
-const sourceLabels = { manual: "set by hand", base: "base price", converted: "converted" };
 
 /** Prices of all variants in one market, cheapest first. */
 const pricesIn = (product: AdminProduct, marketId: string) =>
@@ -131,6 +109,8 @@ export function ProductsPage() {
     renderDetailPanel: ({ row }) => <VariantTable product={row.original} />,
   });
 
+  console.log("product data:", JSON.stringify(table.options.data[0], null, 2));
+
   return (
     <>
       <Typography variant="h4" component="h1" sx={{ mb: 1 }}>
@@ -142,56 +122,5 @@ export function ProductsPage() {
       </Typography>
       <MaterialReactTable table={table} />
     </>
-  );
-}
-
-function VariantTable({ product }: { product: AdminProduct }) {
-  return (
-    <Table size="small" aria-label={`Variants of ${product.name}`}>
-      <TableHead>
-        <TableRow>
-          <TableCell>SKU</TableCell>
-          <TableCell>Options</TableCell>
-          {product.markets.map((marketId) => (
-            <TableCell key={marketId} align="right">
-              Price ({marketId})
-            </TableCell>
-          ))}
-          <TableCell>Availability</TableCell>
-          <TableCell align="right">In stock</TableCell>
-          <TableCell align="right">Weight</TableCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {product.variants.map((variant) => (
-          <TableRow key={variant.variantId}>
-            <TableCell>{variant.sku}</TableCell>
-            <TableCell>{variant.options}</TableCell>
-            {product.markets.map((marketId) => {
-              const found = variant.prices.find((item) => item.marketId === marketId);
-              return (
-                <TableCell key={marketId} align="right">
-                  <Stack>
-                    {found?.price ? formatMoney(found.price) : "On request"}
-                    {found?.source && (
-                      <Typography variant="caption" color="text.secondary">
-                        {sourceLabels[found.source]}
-                      </Typography>
-                    )}
-                  </Stack>
-                </TableCell>
-              );
-            })}
-            <TableCell>
-              {variant.fulfilment === "stock" ? "Ready stock" : "Made to order"}
-            </TableCell>
-            <TableCell align="right">{variant.stock ?? "–"}</TableCell>
-            <TableCell align="right">
-              {variant.weightGrams === null ? "–" : `${variant.weightGrams} g`}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
   );
 }

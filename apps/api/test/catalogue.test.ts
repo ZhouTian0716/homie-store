@@ -1,6 +1,7 @@
 import type {
   AdminProduct,
   CategoryNode,
+  Media,
   ProductList,
   ProductListInput,
 } from "@homie/shared/schemas/catalogue";
@@ -188,6 +189,42 @@ test.describe("admin product list", () => {
   });
   test.afterEach(() => {
     globalThis.fetch = realFetch;
+  });
+
+  test("includes tags, which shoppers never see", async () => {
+    const slug = "vesper-oval-diamond-ring";
+    fakeTable(
+      change(slug, ({ entityType }) => (entityType === "Product" ? { tags: ["A", "C"] } : {}))
+    );
+    const { data } = await admin(["admin"]);
+    expect(data.find((product) => product.slug === slug)?.tags).toEqual(["A", "C"]);
+    expect(data.filter(({ tags }) => tags)).toHaveLength(1);
+    const { items } = (await list({ limit: 60 })).data;
+    expect(items.find((product) => product.slug === slug)).toBeDefined();
+    expect(items.filter((product) => "tags" in product)).toEqual([]);
+  });
+
+  test("includes the pictures and videos of products and variants, in order", async () => {
+    const slug = "vesper-oval-diamond-ring";
+    const productMedia: Media[] = [
+      {
+        type: "image",
+        path: "front.jpg",
+        description: { en: "Front view", "zh-CN": "正面" },
+        isCover: true,
+      },
+      { type: "video", path: "worn.mp4", isCover: false },
+    ];
+    const variantMedia: Media[] = [{ type: "image", path: "white-gold.jpg", isCover: true }];
+    fakeTable(
+      change(slug, ({ entityType }) => ({
+        media: entityType === "Product" ? productMedia : variantMedia,
+      }))
+    );
+    const { data } = await admin(["admin"]);
+    const ring = data.find((product) => product.slug === slug);
+    expect(ring?.media).toEqual(productMedia);
+    expect(ring?.variants[0]?.media).toEqual(variantMedia);
   });
 
   test("includes drafts, with every variant and its price per market", async () => {

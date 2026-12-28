@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+/** Text per language. `en` is always there, and is what missing translations fall back to. */
+export const textSchema = z.object({
+  en: z.string().min(1),
+  "zh-CN": z.string().min(1).optional(),
+  "en-US": z.string().min(1).optional(),
+});
+
 /** Money is always in minor units (cents, fen) with its currency. Never a bare number. */
 export const moneySchema = z.object({
   amount: z.number().int().nonnegative(),
@@ -8,12 +15,36 @@ export const moneySchema = z.object({
 export type Money = z.infer<typeof moneySchema>;
 
 export const productStatusSchema = z.enum(["draft", "published", "archived"]);
+/**
+ * Internal product tags. Only these codes are stored, so display labels can change without touching
+ * the database. Before removing a code, remove it from every product: unknown codes fail to load.
+ */
+export const productTagSchema = z.enum(["A", "B", "C"]);
+export type ProductTag = z.infer<typeof productTagSchema>;
 export const fulfilmentSchema = z.enum(["stock", "madeToOrder"]);
 export const buyingOptionsSchema = z.object({
   cart: z.boolean(),
   quote: z.boolean(),
   customDesign: z.boolean(),
 });
+
+/** A picture or video of a product or variant. */
+export const mediaSchema = z.object({
+  type: z.enum(["image", "video"]),
+  /** Path in the product media bucket, not a full address: the domain can change. */
+  path: z.string().min(1),
+  description: textSchema.optional(),
+  /** The one that stands for the whole list, for example on a product card. */
+  isCover: z.boolean(),
+});
+export type Media = z.infer<typeof mediaSchema>;
+
+/** In display order. */
+export const mediaListSchema = mediaSchema
+  .array()
+  .refine((list) => list.length === 0 || list.filter(({ isCover }) => isCover).length === 1, {
+    message: "Exactly one item must be the cover",
+  });
 
 /**
  * Where a price came from: set by hand for the market, the base price as it is (same currency), or
@@ -139,6 +170,8 @@ export const adminVariantSchema = z.object({
   /** Null for made to order: only ready stock is counted. */
   stock: z.number().int().nullable(),
   weightGrams: z.number().nullable(),
+  /** Only what is specific to this variant, such as its metal colour. */
+  media: mediaListSchema.optional(),
 });
 
 export const adminProductSchema = z.object({
@@ -149,6 +182,9 @@ export const adminProductSchema = z.object({
   category: z.string(),
   metals: z.string().array(),
   collection: z.string().nullable(),
+  tags: productTagSchema.array().optional(),
+  /** Shared by all variants. */
+  media: mediaListSchema.optional(),
   status: productStatusSchema,
   markets: z.string().array(),
   variants: adminVariantSchema.array(),

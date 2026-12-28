@@ -186,6 +186,8 @@ export async function listAdminProducts(store: Store): Promise<AdminProduct[]> {
         categories.find(({ categoryId }) => categoryId === product.categoryId)?.name.en ?? "",
       metals: valuesOf("metal"),
       collection: valuesOf("collection")[0] ?? null,
+      tags: product.tags,
+      media: product.media,
       status: product.status,
       markets: product.markets,
       createdAt: product.createdAt,
@@ -219,5 +221,6 @@ function toAdminVariant(
     fulfilment: variant.fulfilment,
     stock: variant.stock ?? null,
     weightGrams: variant.weightGrams ?? null,
+    media: variant.media,
   };
 }

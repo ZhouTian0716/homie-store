@@ -2,6 +2,7 @@ import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
+import type { TextFieldProps } from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import type { UseQueryResult } from "@tanstack/react-query";
 import {
@@ -31,6 +32,24 @@ interface AdminTableOptions<T extends MRT_RowData> {
 }
 
 const noRows: never[] = [];
+
+/**
+ * The search box of an admin table. Material React Table 3 sets its search icon and clear button
+ * in a way MUI 9 ignores.
+ */
+export const searchFieldProps = (name: string): TextFieldProps => ({
+  type: "search", // the browser adds the clear button
+  slotProps: {
+    htmlInput: { "aria-label": `Search ${name}` },
+    input: {
+      startAdornment: (
+        <InputAdornment position="start">
+          <SearchOutlined fontSize="small" />
+        </InputAdornment>
+      ),
+    },
+  },
+});
 
 /** The look and behaviour shared by all admin tables. */
 export function useAdminTable<T extends MRT_RowData>({
@@ -84,20 +103,7 @@ export function useAdminTable<T extends MRT_RowData>({
       showGlobalFilter: true,
       columnVisibility: Object.fromEntries(hiddenColumns.map((id) => [id, false])),
     },
-    // Material React Table 3 sets its search icon and clear button in a way MUI 9 ignores.
-    muiSearchTextFieldProps: {
-      type: "search", // the browser adds the clear button
-      slotProps: {
-        htmlInput: { "aria-label": `Search ${name}` },
-        input: {
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchOutlined fontSize="small" />
-            </InputAdornment>
-          ),
-        },
-      },
-    },
+    muiSearchTextFieldProps: searchFieldProps(name),
     muiTablePaperProps: { elevation: 0, variant: "outlined" },
     muiTableContainerProps: { sx: { maxHeight: "calc(100vh - 290px)", minHeight: 300 } },
   });

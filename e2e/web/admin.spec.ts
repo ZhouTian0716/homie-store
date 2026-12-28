@@ -33,6 +33,9 @@ test("shows a product's variants, and finds products by SKU", async ({ page }) =
   await ring.getByRole("button", { name: "Expand" }).click();
   const variants = page.getByRole("table", { name: "Variants of Test Solitaire Ring" });
   await expect(variants.getByRole("row", { name: /RNG-TEST-PT-7/ })).toContainText("Ready stock");
+  await page.getByRole("searchbox", { name: "Search variants" }).fill("RNG-TEST-PT-7");
+  await expect(variants.getByRole("row", { name: /RNG-TEST-PT-6/ })).toHaveCount(0);
+  await expect(variants.getByRole("row", { name: /RNG-TEST-PT-7/ })).toBeVisible();
 
   await page.getByRole("searchbox", { name: "Search products" }).fill("BRC-TEST-SS");
   await expect(page.getByText("1-1 of 1")).toBeVisible();

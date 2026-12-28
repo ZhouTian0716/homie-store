@@ -10,3 +10,7 @@ Topic rules live in `.claude/rules/`. Files with `paths` frontmatter load only w
 | ---------------- | ---------- | ---------------------------------------- |
 | `formatting.md`  | always     | Prettier rules (`.prettierrc.json`)      |
 | `validations.md` | `/`        | Zod conventions, frontend/backend schema |
+
+## General
+
+This repository still could get changes maintain by human developer, so please ensure adopt the coding quality. Best practise includes readability, maintainability, reusability. If there is changes could involve with these part, please flag up between changes and let us review together.
