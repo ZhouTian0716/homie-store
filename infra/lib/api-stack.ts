@@ -18,6 +18,8 @@ export interface ApiStackProps extends StackProps {
   readonly auth?: AuthConfig;
   /** Bucket for users' files. */
   readonly userMedia?: IBucket;
+  /** Bucket for product pictures and videos. */
+  readonly productMedia?: IBucket;
   /** The database. */
   readonly table?: ITableV2;
 }
@@ -52,6 +54,7 @@ export class ApiStack extends Stack {
           COGNITO_CLIENT_ID: props.auth.clientId,
         }),
         ...(props.userMedia && { USER_MEDIA_BUCKET: props.userMedia.bucketName }),
+        ...(props.productMedia && { PRODUCT_MEDIA_BUCKET: props.productMedia.bucketName }),
         ...(props.table && { TABLE_NAME: props.table.tableName }),
       },
       bundling: { minify: true, sourceMap: true, target: "node22" },
@@ -76,9 +79,11 @@ export class ApiStack extends Stack {
     // Signed links can do only what the API itself may do.
     props.userMedia?.grantPut(apiFunction, "users/*");
     props.userMedia?.grantDelete(apiFunction, "users/*");
+    props.productMedia?.grantPut(apiFunction, "stores/*");
 
-    // Read only, until the API has something to save.
+    // The API saves records but never deletes them.
     props.table?.grantReadData(apiFunction);
+    props.table?.grant(apiFunction, "dynamodb:PutItem");
 
     this.httpApi = new HttpApi(this, "HttpApi", {
       apiName: `homie-store-${props.envName}`,

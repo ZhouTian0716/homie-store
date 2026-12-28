@@ -154,6 +154,7 @@ Run `pnpm dev` and open <http://localhost:5173/en-au/demo> for a working example
 - `pnpm dev` uses the **dev** user pool. Its two IDs, printed by the `HomieStore-dev-Auth` deploy, go in `auth` in [apps/web/public/config.js](apps/web/public/config.js) and in [apps/api/local.env](apps/api/local.env). They are not secret. Without them, sign-in and the admin portal are off.
 - **User details** (name, phone, address) are stored in Cognito. Fields and rules: [user-profile.ts](packages/shared/src/schemas/user-profile.ts). A new field also needs adding to `writeAttributes` in the auth stack. Our own data refers to users by their Cognito `sub`, never by email.
 - **Profile pictures** are public to view but need a presigned link to upload ([user-media.ts](apps/api/src/lib/user-media.ts) has the folder structure). For `pnpm dev`, set `USER_MEDIA_BUCKET` in [apps/api/local.env](apps/api/local.env) and `userMediaUrl` in [config.js](apps/web/public/config.js); the API signs links with your own AWS login.
+- **Product pictures and videos** are uploaded in the edit dialog on the Products page, also with presigned links, and shown through CloudFront. For `pnpm dev`, set `PRODUCT_MEDIA_BUCKET` in [apps/api/local.env](apps/api/local.env) and `productMediaUrl` in [config.js](apps/web/public/config.js), both printed by the `HomieStore-dev-Media` deploy.
 - Browser tests use a stand-in for Cognito ([e2e/web/fake-cognito.ts](e2e/web/fake-cognito.ts)).
 
 ### Database and demo data
@@ -203,7 +204,7 @@ One DynamoDB table per environment, `homie-store-<env>`. The design is in [Tech-
   - Logs are kept for 30 days.
 - **`HomieStore-<env>-Auth`**: the Cognito user pool, its `admin` group and the web app client.
 - **`HomieStore-<env>-Data`**: the DynamoDB table. In `prod` it is backed up, protected from deletion, and kept if the stack is deleted.
-- **`HomieStore-<env>-Media`**: the bucket for users' files. Only profile pictures are public.
+- **`HomieStore-<env>-Media`**: the bucket for users' files, where only profile pictures are public, and the bucket for product pictures and videos, served through CloudFront.
 - **`HomieStore-GithubOidc`** is account-wide and deployed once by hand (see §7).
 - The web app must be built before synth or deploy. CDK stops with a clear error if `apps/web/dist` is missing. The root `pnpm synth` and `pnpm deploy:dev` scripts build it first.
 - The account must be CDK-bootstrapped once per region (already done for the current account): `pnpm --filter @homie/infra exec cdk bootstrap aws://<account-id>/ap-southeast-2`.

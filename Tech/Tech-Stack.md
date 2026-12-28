@@ -168,7 +168,9 @@ A **query** reads data, a **mutation** changes it. All are called through tRPC.
 | mutation | `admin.suppliers.*` | admin | Manage suppliers (factories). Never exposed by public procedures |
 | query + mutation | `admin.quotes.*` | admin | Request inbox (quotes and custom designs, filter by type); view attachments via short-lived signed URLs; set status (new, replied, closed, spam) |
 | query + mutation | `admin.stores.*` | admin | Store settings, including buying options and business details |
-| mutation | `admin.media.createUploadUrl` | admin | Get presigned S3 upload URL |
+| mutation | `admin.products.create`, `update`, `createVariant`, `updateVariant` | admin | Built. Each returns the whole product. An update sends the `updatedAt` it started from, and is refused (`CONFLICT`) if someone else has saved since |
+| query | `admin.categories.list` | admin | Built. Categories with all their attributes, for the product forms |
+| mutation | `admin.products.createMediaUpload` | admin | Get presigned S3 upload URL |
 
 ### 3.3 Database (DynamoDB, single table)
 
@@ -282,13 +284,14 @@ Two buckets per environment:
 - The browser crops pictures to a 512 px square JPEG first, which also removes hidden photo data such as the location.
 - One folder per user makes it easy to delete everything when someone closes their account.
 
-**Product images and videos** (planned; the `media` fields on products and variants are built): public content, so it is served and cached by a CDN.
+**Product images and videos** (`MediaStack`, built): public content, so it is served and cached by a CDN.
 
 - Private S3 bucket, served only through CloudFront (Origin Access Control), at its default CloudFront address for the MVP and `media.<domain>` later.
 - The admin UI asks the API for a **presigned PUT URL** and then uploads straight to S3, so the Lambda never handles file data.
 - Key layout: `stores/<storeId>/products/<productId>/<fileId>.<ext>`.
-- Products and variants each have an optional `media` list of images and videos (`mediaSchema` in `packages/shared/src/schemas/catalogue.ts`), in display order. Product media is shared by all variants; variant media is only what is specific to that variant. Records store the path, not the full address.
-- Image resizing: Stage 1 uploads web-ready images (resized client-side to max 2000px, WebP/JPEG). Later, add on-the-fly resizing without changing stored keys.
+- Products and variants each have an optional `media` list of images and videos (`mediaSchema` in `packages/shared/src/schemas/product.ts`), in display order. Product media is shared by all variants; variant media is only what is specific to that variant. Records store the path, not the full address.
+- A removed or replaced file leaves the product but stays in the bucket. Files uploaded but never saved stay too. Cleaning them up is planned.
+- Image resizing: Stage 1 uploads web-ready images (resized client-side to max 2000px, JPEG, up to 5 MB). Videos are MP4 or WebM, up to 100 MB, and uploaded as they are. Later, add on-the-fly resizing without changing stored keys.
 - Each item has a `type`, a `path`, `isCover` (exactly one per list) and an optional `description` per language, also used as alt text.
 
 ### 3.6 Frontend (React 18 + Vite + MUI)
@@ -348,8 +351,8 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | Stack | Resources | Notes |
 | --- | --- | --- |
 | `DnsStack` | Route 53 hosted zone, ACM certs (us-east-1 for CloudFront) | **Not deployed for the MVP.** Added when a domain is bought; other stacks take an optional domain from config |
-| `DataStack` | DynamoDB table (built); product image bucket (planned) | `RemovalPolicy.RETAIN`, deletion protection and backups in prod |
-| `MediaStack` | Bucket for users' files | Built. `RemovalPolicy.RETAIN` in prod |
+| `DataStack` | DynamoDB table (built) | `RemovalPolicy.RETAIN`, deletion protection and backups in prod |
+| `MediaStack` | Bucket for users' files; bucket and CloudFront for product media | Built. `RemovalPolicy.RETAIN` in prod |
 | `AuthStack` | Cognito user pool, client, admin group, triggers (post-confirmation, custom message) | |
 | `ApiStack` | Lambda (Express + tRPC), HTTP API, EventBridge bus | Bundled with `NodejsFunction` (esbuild) |
 | `WebStack` | One `StoreSite` construct per storefront: S3 + CloudFront + (optional) DNS record + deploy | `jewellery` now; `pets` later = one more instance |

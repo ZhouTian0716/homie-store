@@ -1,11 +1,25 @@
 import {
   adminProductSchema,
+  mediaUploadInputSchema,
+  mediaUploadSchema,
+  productCreateInputSchema,
   productListInputSchema,
   productListSchema,
-} from "@homie/shared/schemas/catalogue";
+  productUpdateInputSchema,
+  variantCreateInputSchema,
+  variantUpdateInputSchema,
+} from "@homie/shared/schemas/product";
 import { router } from "../../trpc/init.js";
 import { adminStoreProcedure, storeProcedure } from "../../trpc/store.js";
-import { listAdminProducts, listProducts } from "./service.js";
+import {
+  createMediaUpload,
+  createProduct,
+  createVariant,
+  listAdminProducts,
+  updateProduct,
+  updateVariant,
+} from "./admin-service.js";
+import { listProducts } from "./service.js";
 
 export const productsRouter = router({
   list: storeProcedure
@@ -18,4 +32,24 @@ export const productsAdminRouter = router({
   list: adminStoreProcedure
     .output(adminProductSchema.array())
     .query(({ ctx }) => listAdminProducts(ctx.store)),
+  create: adminStoreProcedure
+    .input(productCreateInputSchema)
+    .output(adminProductSchema)
+    .mutation(({ ctx, input }) => createProduct(ctx.store, input)),
+  update: adminStoreProcedure
+    .input(productUpdateInputSchema)
+    .output(adminProductSchema)
+    .mutation(({ ctx, input }) => updateProduct(ctx.store, input)),
+  createVariant: adminStoreProcedure
+    .input(variantCreateInputSchema)
+    .output(adminProductSchema)
+    .mutation(({ ctx, input }) => createVariant(ctx.store, input)),
+  updateVariant: adminStoreProcedure
+    .input(variantUpdateInputSchema)
+    .output(adminProductSchema)
+    .mutation(({ ctx, input }) => updateVariant(ctx.store, input)),
+  createMediaUpload: adminStoreProcedure
+    .input(mediaUploadInputSchema)
+    .output(mediaUploadSchema)
+    .mutation(({ ctx, input }) => createMediaUpload(ctx.store, input)),
 });

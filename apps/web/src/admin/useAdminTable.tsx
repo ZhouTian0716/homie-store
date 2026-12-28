@@ -1,5 +1,6 @@
 import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
+import type { DialogProps } from "@mui/material/Dialog";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import type { TextFieldProps } from "@mui/material/TextField";
@@ -14,6 +15,7 @@ import {
   type MRT_RowData,
   type MRT_TableOptions,
 } from "material-react-table";
+import { CreateButton } from "./components/TableButtons";
 
 interface AdminTableOptions<T extends MRT_RowData> {
   /** What the rows are, in lower case: "products". Used in labels and messages. */
@@ -29,9 +31,21 @@ interface AdminTableOptions<T extends MRT_RowData> {
   hiddenColumns?: string[];
   /** Content under a row when it is expanded. */
   renderDetailPanel?: MRT_TableOptions<T>["renderDetailPanel"];
+  /** Buttons for each row, in the Actions column. Without this, there is no such column. */
+  renderRowActions?: MRT_TableOptions<T>["renderRowActions"];
+  /** The edit dialog, which opens when a row button calls `table.setEditingRow(row)`. */
+  muiEditRowDialogProps?: Partial<DialogProps>;
+  renderEditRowDialogContent?: MRT_TableOptions<T>["renderEditRowDialogContent"];
+  /** Shows a button with this text above the table. It opens the create dialog. */
+  createLabel?: string;
+  muiCreateRowModalProps?: Partial<DialogProps>;
+  renderCreateRowDialogContent?: MRT_TableOptions<T>["renderCreateRowDialogContent"];
 }
 
 const noRows: never[] = [];
+/** The checkbox and button columns. Hidden in every table until an admin shows them. */
+const selectColumn = "mrt-row-select";
+const rowActionsColumn = "mrt-row-actions";
 
 /**
  * The search box of an admin table. Material React Table 3 sets its search icon and clear button
@@ -59,6 +73,12 @@ export function useAdminTable<T extends MRT_RowData>({
   getRowId,
   hiddenColumns = [],
   renderDetailPanel,
+  renderRowActions,
+  muiEditRowDialogProps,
+  renderEditRowDialogContent,
+  createLabel,
+  muiCreateRowModalProps,
+  renderCreateRowDialogContent,
 }: AdminTableOptions<T>) {
   return useMaterialReactTable<T>({
     columns,
@@ -77,6 +97,19 @@ export function useAdminTable<T extends MRT_RowData>({
     enableStickyHeader: true,
     enableFullScreenToggle: false,
     enableColumnResizing: true,
+    enableRowSelection: true,
+    enableRowActions: Boolean(renderRowActions),
+    renderRowActions,
+    // The dialogs only exist while they are needed, so they are always open.
+    muiEditRowDialogProps: { open: true, ...muiEditRowDialogProps },
+    renderEditRowDialogContent,
+    muiCreateRowModalProps: { open: true, ...muiCreateRowModalProps },
+    renderCreateRowDialogContent,
+    renderTopToolbarCustomActions: createLabel
+      ? ({ table }) => (
+          <CreateButton label={createLabel} onClick={() => table.setCreatingRow(true)} />
+        )
+      : undefined,
     // Replaces the default buttons, so the standard ones are listed here too.
     renderToolbarInternalActions: ({ table }) => (
       <>
@@ -101,7 +134,14 @@ export function useAdminTable<T extends MRT_RowData>({
       density: "compact",
       pagination: { pageIndex: 0, pageSize: 25 },
       showGlobalFilter: true,
-      columnVisibility: Object.fromEntries(hiddenColumns.map((id) => [id, false])),
+      columnVisibility: Object.fromEntries(
+        [selectColumn, rowActionsColumn, ...hiddenColumns].map((id) => [id, false])
+      ),
+    },
+    displayColumnDefOptions: {
+      // Lists them in the show/hide columns menu.
+      [selectColumn]: { enableHiding: true },
+      [rowActionsColumn]: { enableHiding: true },
     },
     muiSearchTextFieldProps: searchFieldProps(name),
     muiTablePaperProps: { elevation: 0, variant: "outlined" },

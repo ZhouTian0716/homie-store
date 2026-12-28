@@ -29,7 +29,7 @@ Tags.of(authStack).add("stage", "1");
 const mediaStack = new MediaStack(app, `HomieStore-${envName}-Media`, {
   env: awsEnv,
   envName,
-  description: `homie-store user files (${envName})`,
+  description: `homie-store user files and product media (${envName})`,
 });
 Tags.of(mediaStack).add("env", envName);
 Tags.of(mediaStack).add("stage", "1");
@@ -47,6 +47,7 @@ const api = new ApiStack(app, `HomieStore-${envName}-Api`, {
   envName,
   auth: authStack.auth,
   userMedia: mediaStack.userMedia,
+  productMedia: mediaStack.productMedia,
   table: dataStack.table,
   description: `homie-store API (${envName})`,
 });
@@ -60,6 +61,7 @@ const web = new WebStack(app, `HomieStore-${envName}-Web`, {
   apiUrl: api.httpApi.apiEndpoint,
   auth: authStack.auth,
   userMediaUrl: `https://${mediaStack.userMedia.bucketRegionalDomainName}`,
+  productMediaUrl: mediaStack.productMediaUrl,
   description: `homie-store storefront website (${envName})`,
 });
 Tags.of(web).add("env", envName);

@@ -12,6 +12,8 @@ export interface WebStackProps extends StackProps {
   readonly auth?: AuthConfig;
   /** Address of the user media bucket. Profile pictures load from here. */
   readonly userMediaUrl?: string;
+  /** Address of the product media. */
+  readonly productMediaUrl?: string;
 }
 
 /** Storefront websites. `jewellery` now; another storefront = one more StoreSite. */
@@ -33,6 +35,7 @@ export class WebStack extends Stack {
         demoNotice: props.envName !== "prod",
         auth: props.auth,
         userMediaUrl: props.userMediaUrl,
+        productMediaUrl: props.productMediaUrl,
       },
     });
   }

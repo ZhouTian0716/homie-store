@@ -1,4 +1,5 @@
-import type { Money, priceSourceSchema } from "@homie/shared/schemas/catalogue";
+import type { Money } from "@homie/shared/schemas/catalogue";
+import type { priceSourceSchema } from "@homie/shared/schemas/product";
 import type { z } from "zod";
 import type { Market, Variant } from "../../db/entities.js";
 

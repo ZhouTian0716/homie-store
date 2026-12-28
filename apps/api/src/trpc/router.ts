@@ -1,4 +1,4 @@
-import { categoriesRouter } from "../modules/categories/trpc.js";
+import { categoriesAdminRouter, categoriesRouter } from "../modules/categories/trpc.js";
 import { demoTrpcRouter } from "../modules/demo/trpc.js";
 import { marketsRouter } from "../modules/markets/trpc.js";
 import { meRouter } from "../modules/me/trpc.js";
@@ -17,6 +17,7 @@ export const appRouter = router({
   stores: storesRouter,
   /** Everything in here must use `adminProcedure`. */
   admin: router({
+    categories: categoriesAdminRouter,
     products: productsAdminRouter,
     users: usersAdminRouter,
   }),

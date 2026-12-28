@@ -5,7 +5,8 @@ import { apiUrl } from "../config/api";
 import { getAccessToken } from "./auth";
 import { queryClient } from "./queryClient";
 
-const client = createTRPCClient<AppRouter>({
+/** For calls outside React Query, such as one step of an upload. */
+export const trpcClient = createTRPCClient<AppRouter>({
   links: [
     httpBatchLink({
       url: `${apiUrl}/v1/trpc`,
@@ -18,4 +19,4 @@ const client = createTRPCClient<AppRouter>({
 });
 
 /** Our own API: `useQuery(trpc.demo.get.queryOptions())`. */
-export const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
+export const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });

@@ -1,10 +1,10 @@
+import type { CategoryNode } from "@homie/shared/schemas/catalogue";
 import type {
   AdminProduct,
-  CategoryNode,
   Media,
   ProductList,
   ProductListInput,
-} from "@homie/shared/schemas/catalogue";
+} from "@homie/shared/schemas/product";
 import { expect } from "@playwright/test";
 import { buildSeed } from "../seed/build.js";
 import { app } from "../src/app.js";

@@ -13,6 +13,8 @@ interface HomieConfig {
   auth?: { userPoolId: string; clientId: string };
   /** Address of the bucket with profile pictures. */
   userMediaUrl?: string;
+  /** Address of the product pictures and videos. */
+  productMediaUrl?: string;
 }
 
 declare global {
@@ -21,4 +23,5 @@ declare global {
   }
 }
 
-export const { apiUrl, demoPage, auth, userMediaUrl, demoNotice } = window.homieConfig;
+export const { apiUrl, demoPage, auth, userMediaUrl, productMediaUrl, demoNotice } =
+  window.homieConfig;

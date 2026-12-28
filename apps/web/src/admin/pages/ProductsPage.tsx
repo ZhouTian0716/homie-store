@@ -1,22 +1,25 @@
-import type { AdminProduct } from "@homie/shared/schemas/catalogue";
+import type { MarketId } from "@homie/shared/schemas/catalogue";
+import type { AdminProduct } from "@homie/shared/schemas/product";
 import { formatDate } from "@homie/shared/dates";
 import { Chip, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { MaterialReactTable, type MRT_ColumnDef } from "material-react-table";
 import { trpc } from "../../lib/trpc";
+import { CreateProductForm } from "../components/CreateProductForm";
+import { EditProductForm } from "../components/EditProductForm";
+import { EditButton } from "../components/TableButtons";
 import { VariantTable } from "../components/VariantTable";
 import { formatMoney } from "../formatMoney";
+import { statusLabels } from "../labels";
 import { useAdminTable } from "../useAdminTable";
 
-const statusLabels = { draft: "Draft", published: "Published", archived: "Archived" };
-
 /** Prices of all variants in one market, cheapest first. */
-const pricesIn = (product: AdminProduct, marketId: string) =>
+const pricesIn = (product: AdminProduct, marketId: MarketId) =>
   product.variants
     ?.flatMap(({ prices }) => prices.find((item) => item.marketId === marketId)?.price ?? [])
     .sort((a, b) => a.amount - b.amount);
 
-function priceColumn(marketId: string, header: string): MRT_ColumnDef<AdminProduct> {
+function priceColumn(marketId: MarketId, header: string): MRT_ColumnDef<AdminProduct> {
   return {
     id: `price${marketId}`,
     header,
@@ -107,6 +110,18 @@ export function ProductsPage() {
     getRowId: ({ productId }) => productId,
     hiddenColumns: ["skus", "nameZh", "collection", "createdAt"],
     renderDetailPanel: ({ row }) => <VariantTable product={row.original} />,
+    renderRowActions: ({ row, table }) => (
+      <EditButton label={`Edit ${row.original.name}`} onClick={() => table.setEditingRow(row)} />
+    ),
+    muiEditRowDialogProps: { maxWidth: "sm", "aria-label": "Edit product" },
+    renderEditRowDialogContent: ({ row, table }) => (
+      <EditProductForm product={row.original} onClose={() => table.setEditingRow(null)} />
+    ),
+    createLabel: "New product",
+    muiCreateRowModalProps: { maxWidth: "sm", "aria-label": "New product" },
+    renderCreateRowDialogContent: ({ table }) => (
+      <CreateProductForm onClose={() => table.setCreatingRow(null)} />
+    ),
   });
 
   console.log("product data:", JSON.stringify(table.options.data[0], null, 2));

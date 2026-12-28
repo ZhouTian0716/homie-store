@@ -1,4 +1,5 @@
-import type { AdminProduct } from "@homie/shared/schemas/catalogue";
+import type { MarketId } from "@homie/shared/schemas/catalogue";
+import type { AdminProduct, AdminVariant } from "@homie/shared/schemas/product";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import {
@@ -8,9 +9,10 @@ import {
 } from "material-react-table";
 import { useMemo } from "react";
 import { formatMoney } from "../formatMoney";
+import { fulfilmentLabels } from "../labels";
 import { searchFieldProps } from "../useAdminTable";
-
-type Variant = AdminProduct["variants"][number];
+import { CreateButton, EditButton } from "./TableButtons";
+import { VariantForm } from "./VariantForm";
 
 const sourceLabels = { manual: "set by hand", base: "base price", converted: "converted" };
 
@@ -19,10 +21,11 @@ const numeric = {
   sortUndefined: "last",
   muiTableHeadCellProps: { align: "right" },
   muiTableBodyCellProps: { align: "right" },
-} satisfies Partial<MRT_ColumnDef<Variant>>;
+} satisfies Partial<MRT_ColumnDef<AdminVariant>>;
 
-function priceColumn(marketId: string): MRT_ColumnDef<Variant> {
-  const priceIn = (variant: Variant) => variant.prices.find((item) => item.marketId === marketId);
+function priceColumn(marketId: MarketId): MRT_ColumnDef<AdminVariant> {
+  const priceIn = (variant: AdminVariant) =>
+    variant.prices.find((item) => item.marketId === marketId);
   return {
     ...numeric,
     id: `price${marketId}`,
@@ -48,7 +51,7 @@ function priceColumn(marketId: string): MRT_ColumnDef<Variant> {
   };
 }
 
-const createColumns = (markets: string[]): MRT_ColumnDef<Variant>[] => [
+const createColumns = (markets: MarketId[]): MRT_ColumnDef<AdminVariant>[] => [
   { accessorKey: "sku", header: "SKU", size: 180 },
   { accessorKey: "options", header: "Options", size: 180 },
   ...markets.map(priceColumn),
@@ -56,7 +59,7 @@ const createColumns = (markets: string[]): MRT_ColumnDef<Variant>[] => [
     id: "availability",
     header: "Availability",
     size: 140,
-    accessorFn: ({ fulfilment }) => (fulfilment === "stock" ? "Ready stock" : "Made to order"),
+    accessorFn: ({ fulfilment }) => fulfilmentLabels[fulfilment],
     filterVariant: "select",
   },
   {
@@ -88,6 +91,25 @@ export function VariantTable({ product }: { product: AdminProduct }) {
     getRowId: ({ variantId }) => variantId,
     enableFacetedValues: true, // fills the filter choices from the data
     enableFullScreenToggle: false,
+    enableRowActions: true,
+    renderRowActions: ({ row, table }) => (
+      <EditButton label={`Edit ${row.original.sku}`} onClick={() => table.setEditingRow(row)} />
+    ),
+    muiEditRowDialogProps: { open: true, maxWidth: "sm", "aria-label": "Edit variant" },
+    renderEditRowDialogContent: ({ row, table }) => (
+      <VariantForm
+        product={product}
+        variant={row.original}
+        onClose={() => table.setEditingRow(null)}
+      />
+    ),
+    renderTopToolbarCustomActions: ({ table }) => (
+      <CreateButton label="New variant" onClick={() => table.setCreatingRow(true)} />
+    ),
+    muiCreateRowModalProps: { open: true, maxWidth: "sm", "aria-label": "New variant" },
+    renderCreateRowDialogContent: ({ table }) => (
+      <VariantForm product={product} onClose={() => table.setCreatingRow(null)} />
+    ),
     initialState: {
       density: "compact",
       pagination: { pageIndex: 0, pageSize: 10 },

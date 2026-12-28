@@ -4,7 +4,8 @@ import {
   pictureUploadInputSchema,
   pictureUploadSchema,
 } from "@homie/shared/schemas/picture";
-import { createUploadUrl, deleteFile, userMediaPath } from "../../lib/user-media.js";
+import { createUploadUrl, deleteFile } from "../../lib/storage.js";
+import { userMediaPath } from "../../lib/user-media.js";
 import { customerProcedure, router } from "../../trpc/init.js";
 
 /** The signed-in user's own files. Their details are in Cognito, which the website calls itself. */
@@ -15,6 +16,7 @@ export const meRouter = router({
     .mutation(async ({ ctx, input }) => {
       const path = userMediaPath.picture(ctx.user.id);
       const url = await createUploadUrl({
+        bucket: "USER_MEDIA_BUCKET",
         path,
         contentType: pictureType,
         cacheControl: pictureCacheControl,
@@ -23,6 +25,6 @@ export const meRouter = router({
       return { path, url };
     }),
   deletePicture: customerProcedure.mutation(({ ctx }) =>
-    deleteFile(userMediaPath.picture(ctx.user.id))
+    deleteFile("USER_MEDIA_BUCKET", userMediaPath.picture(ctx.user.id))
   ),
 });

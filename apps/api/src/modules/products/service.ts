@@ -1,13 +1,12 @@
 import type { Locale } from "@homie/shared";
-import type { AdminProduct, ProductList, ProductListInput } from "@homie/shared/schemas/catalogue";
+import type { ProductList, ProductListInput } from "@homie/shared/schemas/product";
 import { TRPCError } from "@trpc/server";
 import type { Attribute, Market, Product, Store, Variant } from "../../db/entities.js";
 import { cached } from "../../lib/cache.js";
 import { localise } from "../../lib/locale.js";
 import { attributesOf, withSubcategories } from "../categories/service.js";
-import { listStoreMarkets } from "../markets/service.js";
 import { resolvePrice, type ResolvedPrice } from "./pricing.js";
-import { loadCatalogue, type ProductWithVariants } from "./repository.js";
+import { loadCatalogue } from "./repository.js";
 
 interface StoreContext {
   store: Store;
@@ -145,7 +144,7 @@ function mergeAttributes(attributes: Attribute[]): OptionAttribute[] {
 }
 
 /** Stored values as readable text, in the category's order: `metal: "platinum-950"` → "Platinum 950". */
-function describe(attributes: Attribute[], values: Product["attributes"], locale: Locale) {
+export function describe(attributes: Attribute[], values: Product["attributes"], locale: Locale) {
   return attributes.flatMap((attribute) => {
     const { id, label } = attribute;
     const stored = values[id];
@@ -158,69 +157,4 @@ function describe(attributes: Attribute[], values: Product["attributes"], locale
       value: option ? localise(option.label, locale) : String(stored),
     };
   });
-}
-
-/** Every product of the store, drafts included. Not cached, so admins see changes at once. */
-export async function listAdminProducts(store: Store): Promise<AdminProduct[]> {
-  const [{ categories, products }, markets] = await Promise.all([
-    loadCatalogue(store.storeId),
-    listStoreMarkets(store),
-  ]);
-  return products.map((product) => {
-    const attributes = attributesOf(categories, product.categoryId);
-    const read = (values: Product["attributes"]) => describe(attributes, values, "en-AU");
-    const valuesOf = (id: string) => [
-      ...new Set(
-        [product.attributes, ...product.variants.map(({ options }) => options)]
-          .flatMap(read)
-          .filter((item) => item.id === id)
-          .map(({ value }) => value)
-      ),
-    ];
-    return {
-      productId: product.productId,
-      slug: product.slug,
-      name: product.name.en,
-      nameZh: product.name["zh-CN"] ?? "",
-      category:
-        categories.find(({ categoryId }) => categoryId === product.categoryId)?.name.en ?? "",
-      metals: valuesOf("metal"),
-      collection: valuesOf("collection")[0] ?? null,
-      tags: product.tags,
-      media: product.media,
-      status: product.status,
-      markets: product.markets,
-      createdAt: product.createdAt,
-      variants: product.variants.map((variant) => toAdminVariant(variant, product, markets, read)),
-    };
-  });
-}
-
-function toAdminVariant(
-  variant: Variant,
-  product: ProductWithVariants,
-  markets: Market[],
-  read: (values: Product["attributes"]) => { value: string }[]
-): AdminProduct["variants"][number] {
-  return {
-    variantId: variant.variantId,
-    sku: variant.sku,
-    options: read(variant.options)
-      .map(({ value }) => value)
-      .join(" · "),
-    prices: markets
-      .filter(({ marketId }) => product.markets.includes(marketId))
-      .map((market) => {
-        const resolved = resolvePrice(variant, market);
-        return {
-          marketId: market.marketId,
-          price: resolved?.price ?? null,
-          source: resolved?.source ?? null,
-        };
-      }),
-    fulfilment: variant.fulfilment,
-    stock: variant.stock ?? null,
-    weightGrams: variant.weightGrams ?? null,
-    media: variant.media,
-  };
 }

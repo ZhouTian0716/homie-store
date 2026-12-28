@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mediaListSchema } from "./catalogue.js";
+import { mediaListSchema } from "./product.js";
 
 const item = (isCover: boolean) => ({ type: "image", path: "front.jpg", isCover });
 const accepts = (...covers: boolean[]) => mediaListSchema.safeParse(covers.map(item)).success;

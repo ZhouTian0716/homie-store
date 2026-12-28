@@ -1,9 +1,13 @@
 import type { User } from "../../packages/shared/src/schemas/user.js";
 import type { Page } from "@playwright/test";
-import type { AdminProduct } from "../../packages/shared/src/schemas/catalogue.js";
+import type { AdminCategory } from "../../packages/shared/src/schemas/catalogue.js";
+import type { AdminProduct } from "../../packages/shared/src/schemas/product.js";
 
+/** Any image will do. */
+const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>';
 const clientId = "test-client";
 const userMediaUrl = "https://user-media.s3.ap-southeast-2.amazonaws.com";
+const productMediaUrl = "https://product-media.example.com";
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const createToken = (claims: object) =>
   `${encode({ alg: "RS256" })}.${encode({ exp: 4_000_000_000, iat: 1, sub: "user-1", ...claims })}.x`;
@@ -44,6 +48,7 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
         apiUrl: "http://localhost:3000",
         demoPage: true,
         userMediaUrl,
+        productMediaUrl,
         auth: { userPoolId: "ap-southeast-2_Test12345", clientId },
       })};`,
     })
@@ -122,15 +127,22 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     slug: "test-solitaire-ring",
     name: "Test Solitaire Ring",
     nameZh: "测试单钻戒指",
+    categoryId: "rings",
     category: "Rings",
     metals: ["Platinum 950"],
     collection: null,
+    media: [
+      { type: "image", path: "front.jpg", description: { en: "Front view" }, isCover: true },
+      { type: "video", path: "worn.mp4", isCover: false },
+    ],
     status: "published",
     markets: ["AU", "CN"],
     variants: ["6", "7"].map((size) => ({
       variantId: `variant-${size}`,
       sku: `RNG-TEST-PT-${size}`,
       options: `US ${size}`,
+      optionValues: { ringSize: size },
+      basePrice: { amount: 129900, currency: "AUD" },
       prices: [
         { marketId: "AU", price: { amount: 129900, currency: "AUD" }, source: "base" },
         { marketId: "CN", price: { amount: 600900, currency: "CNY" }, source: "converted" },
@@ -138,14 +150,17 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
       fulfilment: "stock",
       stock: Number(size),
       weightGrams: 4.2,
+      updatedAt: "2026-12-01T00:00:00.000Z",
     })),
     createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
   } satisfies AdminProduct;
   const cuff = {
     ...solitaire,
     productId: "product-2",
     slug: "test-cuff",
     name: "Test Cuff",
+    categoryId: "bracelets",
     category: "Bracelets",
     status: "draft",
     markets: ["AU"],
@@ -154,10 +169,13 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
         variantId: "variant-cuff",
         sku: "BRC-TEST-SS-17",
         options: "17 cm",
+        optionValues: { braceletSize: "17" },
+        basePrice: null,
         prices: [{ marketId: "AU", price: null, source: null }],
         fulfilment: "madeToOrder",
         stock: null,
         weightGrams: null,
+        updatedAt: "2026-12-01T00:00:00.000Z",
       },
     ],
   } satisfies AdminProduct;
@@ -166,6 +184,7 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     productId: "product-3",
     slug: "test-necklace",
     name: "Test Necklace",
+    categoryId: "necklaces",
     category: "Necklaces",
     variants: [{ ...solitaire.variants[0]!, variantId: "variant-necklace", sku: "NCK-TEST-PT" }],
   } satisfies AdminProduct;
@@ -221,6 +240,49 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     path: "users/user-1/profile/picture.jpg",
   });
   await answerApi("me.deletePicture", null);
+  const option = (id: string, label: string, options: AdminCategory["attributes"][0]["options"]) =>
+    ({ id, label, type: "option", options }) satisfies AdminCategory["attributes"][0];
+  const categories = [
+    {
+      categoryId: "rings",
+      name: "Rings",
+      attributes: [
+        option("metal", "Metal", [{ value: "platinum-950", label: "Platinum 950" }]),
+        { id: "diamondCarat", label: "Total carats", type: "number", options: [] },
+        option("ringSize", "Ring size", [
+          { value: "6", label: "US 6" },
+          { value: "7", label: "US 7" },
+          { value: "8", label: "US 8" },
+        ]),
+      ],
+    },
+  ] satisfies AdminCategory[];
+  const market = { locales: [], defaultLocale: "en-AU", taxDisplay: "inclusive" };
+  const markets = [
+    { ...market, marketId: "AU", name: "Australia", currency: "AUD" },
+    { ...market, marketId: "CN", name: "China", currency: "CNY" },
+  ];
+  // The web app sends calls made at the same moment as one request, in any order.
+  const choices: Record<string, unknown> = {
+    "admin.categories.list": categories,
+    "markets.list": markets,
+  };
+  await page.route(/\/v1\/trpc\/(admin\.categories|markets)\.list[,?]/, (route) => {
+    const names = new URL(route.request().url()).pathname.replace("/v1/trpc/", "").split(",");
+    return route.fulfill({
+      headers: cors,
+      json: names.map((name) => ({ result: { data: choices[name] } })),
+    });
+  });
+  await answerApi("admin.products.createMediaUpload", {
+    url: `${productMediaUrl}/new.jpg`,
+    path: "new.jpg",
+  });
+  await page.route(`${productMediaUrl}/**`, (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({ headers: cors })
+      : route.fulfill({ contentType: "image/svg+xml", body: picture })
+  );
   await page.route(`${file}*`, (route) => {
     const request = route.request();
     if (request.method() === "PUT") {
@@ -233,7 +295,7 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     return route.fulfill({ contentType: "image/jpeg", body: uploads.at(-1)?.body });
   });
 
-  return { calls, attributes, uploads };
+  return { calls, attributes, uploads, products: { solitaire, cuff } };
 }
 
 /** Signs in through the page, as a user would. */

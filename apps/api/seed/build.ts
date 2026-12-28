@@ -6,7 +6,7 @@ import {
   storeSchema,
   variantSchema,
 } from "../src/db/entities.js";
-import { attributesOf } from "../src/modules/categories/service.js";
+import { attributesOf, findInvalidValue } from "../src/modules/categories/service.js";
 import { categories } from "./categories.js";
 import { productsWithVariants } from "./products.js";
 import { markets, stores } from "./stores.js";
@@ -41,16 +41,13 @@ export function buildSeed(): Entity[] {
   return records;
 
   /** Values must be among the choices the category offers. */
-  function checkValues(name: string, categoryId: string | null, values: object) {
-    const attributes = attributesOf(categoryList, categoryId);
-    for (const [id, value] of Object.entries(values)) {
-      const attribute = attributes.find((item) => item.id === id);
-      const valid =
-        attribute?.type === "option"
-          ? attribute.options.some((option) => option.value === value)
-          : attribute?.type === "number" && typeof value === "number";
-      if (!valid) throw new Error(`${name}: ${id} can't be "${value}" in its category`);
-    }
+  function checkValues(
+    name: string,
+    categoryId: string | null,
+    values: Record<string, string | number>
+  ) {
+    const invalid = findInvalidValue(attributesOf(categoryList, categoryId), values);
+    if (invalid) throw new Error(`${name}: ${invalid} can't be "${values[invalid]}" here`);
   }
 }
 

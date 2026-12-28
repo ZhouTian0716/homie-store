@@ -1,10 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fakeCognito, signIn } from "./fake-cognito.js";
 
 const admin = { isAdmin: true };
 
+let products: Awaited<ReturnType<typeof fakeCognito>>["products"];
+
 test.beforeEach(async ({ page }) => {
-  await fakeCognito(page, { ...admin });
+  ({ products } = await fakeCognito(page, { ...admin }));
 });
 
 test("opens products from the sidebar and searches them", async ({ page }) => {
@@ -40,6 +42,266 @@ test("shows a product's variants, and finds products by SKU", async ({ page }) =
   await page.getByRole("searchbox", { name: "Search products" }).fill("BRC-TEST-SS");
   await expect(page.getByText("1-1 of 1")).toBeVisible();
   await expect(page.getByRole("row", { name: /Test Cuff/ })).toContainText("On request");
+});
+
+test("rows can be selected once the select column is shown", async ({ page }) => {
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  const ring = page.getByRole("row", { name: /Test Solitaire Ring/ });
+  await expect(ring).toBeVisible();
+  await expect(ring.getByRole("checkbox")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Show/Hide columns" }).click();
+  await page.getByRole("menuitem", { name: "Select" }).getByRole("switch").click();
+  await page.keyboard.press("Escape");
+  await expect(ring.getByRole("checkbox")).not.toBeChecked();
+  await ring.getByRole("checkbox").check();
+  await expect(page.getByText("1 of 3 row(s) selected")).toBeVisible();
+});
+
+/** The Actions column starts hidden, so this shows it first. */
+async function openEditDialog(page: Page, product: string) {
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  const edit = page.getByRole("button", { name: `Edit ${product}` });
+  await expect(page.getByRole("row", { name: product })).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  await page.getByRole("button", { name: "Show/Hide columns" }).click();
+  await page.getByRole("menuitem", { name: "Actions" }).getByRole("switch").click();
+  await page.keyboard.press("Escape");
+  await edit.click();
+  return page.getByRole("dialog", { name: "Edit product" });
+}
+
+/** Stands in for a save in the API, and collects what the page sends. */
+async function fakeSave(page: Page, procedure: string, answer: object, status = 200) {
+  const sent: unknown[] = [];
+  await page.route(`**/v1/trpc/admin.products.${procedure}?*`, (route) => {
+    if (route.request().method() === "POST") sent.push(route.request().postDataJSON()["0"]);
+    return route.fulfill({
+      status,
+      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: [answer],
+    });
+  });
+  return sent;
+}
+
+test("edits a product and its pictures and videos", async ({ page }) => {
+  const renamed = { ...products.solitaire, name: "Renamed Ring", status: "draft" };
+  const saved = await fakeSave(page, "update", { result: { data: renamed } });
+  const dialog = await openEditDialog(page, "Test Solitaire Ring");
+  await dialog.getByLabel("Name", { exact: true }).fill("Renamed Ring");
+  await dialog.getByRole("combobox", { name: "Status" }).click();
+  await page.getByRole("option", { name: "Draft" }).click();
+
+  // Add a picture and describe it. The Chinese text needs an English one.
+  await dialog.getByLabel("Add pictures or videos").setInputFiles({
+    name: "side.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64"
+    ),
+  });
+  const added = dialog.getByRole("group", { name: "Picture 3" });
+  await added.getByLabel("Chinese description").fill("侧面");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(added.getByText("Needed if there is a Chinese one")).toBeVisible();
+  await added.getByLabel("Description", { exact: true }).fill("Side view");
+
+  // Removing the cover passes it on.
+  await dialog
+    .getByRole("group", { name: "Picture 1" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(
+    dialog.getByRole("group", { name: "Video 1" }).getByRole("radio", { name: "Cover" })
+  ).toBeChecked();
+  await dialog
+    .getByRole("group", { name: "Picture 2" })
+    .getByRole("radio", { name: "Cover" })
+    .check();
+
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  expect(saved).toEqual([
+    {
+      productId: "product-1",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+      name: "Renamed Ring",
+      nameZh: "测试单钻戒指",
+      status: "draft",
+      media: [
+        { type: "video", path: "worn.mp4", isCover: false },
+        {
+          type: "image",
+          path: "new.jpg",
+          description: { en: "Side view", "zh-CN": "侧面" },
+          isCover: true,
+        },
+      ],
+    },
+  ]);
+  await expect(page.getByRole("row", { name: /Renamed Ring/ })).toContainText("Draft");
+});
+
+test("replaces a file, and cancelling changes nothing", async ({ page }) => {
+  const dialog = await openEditDialog(page, "Test Solitaire Ring");
+  const front = dialog.getByRole("group", { name: "Picture 1" });
+  await front.getByLabel("Replace").setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("hello"),
+  });
+  await expect(dialog.getByText("notes.txt is not a picture")).toBeVisible();
+  await front.getByLabel("Replace").setInputFiles({
+    name: "clip.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("video"),
+  });
+  const replaced = dialog.getByRole("group", { name: "Video 1" });
+  await expect(replaced.locator("video")).toHaveAttribute("src", /new\.jpg$/);
+  await expect(replaced.getByLabel("Description", { exact: true })).toHaveValue("Front view");
+  await dialog.getByLabel("Name", { exact: true }).fill("Changed");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("row", { name: /Test Solitaire Ring/ })).toBeVisible();
+});
+
+test("says so when someone else changed the product first", async ({ page }) => {
+  const message = "Someone else changed this product after you opened it.";
+  await fakeSave(
+    page,
+    "update",
+    { error: { message, code: -32009, data: { code: "CONFLICT" } } },
+    409
+  );
+  const dialog = await openEditDialog(page, "Test Solitaire Ring");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText(message)).toBeVisible();
+});
+
+test("adds a product with its first variant", async ({ page }) => {
+  const created = { ...products.cuff, productId: "product-9", name: "Plain Band" };
+  const saved = await fakeSave(page, "create", { result: { data: created } });
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  await page.getByRole("button", { name: "New product" }).click();
+  const dialog = page.getByRole("dialog", { name: "New product" });
+  const choose = async (label: string, option: string) => {
+    await dialog.getByRole("combobox", { name: label }).click();
+    await page.getByRole("option", { name: option }).click();
+  };
+
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Enter a name, up to 200 characters")).toBeVisible();
+
+  await dialog.getByLabel("Name", { exact: true }).fill("Plain Band No. 1");
+  await expect(dialog.getByLabel("Web address")).toHaveValue("plain-band-no-1");
+  await dialog.getByLabel("Description", { exact: true }).fill("A plain band.");
+  await choose("Category", "Rings");
+  await choose("Metal", "Platinum 950");
+  await dialog.getByLabel("Total carats").fill("0.5");
+  await choose("Ring size", "Differs between variants");
+  // Now the first variant asks for its size.
+  await dialog.getByRole("combobox", { name: "Ring size" }).last().click();
+  await page.getByRole("option", { name: "US 7" }).click();
+  await dialog.getByLabel("SKU").fill("rng-plain-7");
+  await dialog.getByLabel("Base price (AUD)").fill("19.99");
+  await dialog.getByLabel("In stock").fill("4");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(saved).toEqual([
+    {
+      name: "Plain Band No. 1",
+      nameZh: "",
+      slug: "plain-band-no-1",
+      description: "A plain band.",
+      descriptionZh: "",
+      categoryId: "rings",
+      markets: ["AU", "CN"],
+      attributes: { metal: "platinum-950", diamondCarat: 0.5 },
+      minOrderQty: 1,
+      leadTimeDays: 30,
+      variant: {
+        sku: "RNG-PLAIN-7",
+        optionValues: { ringSize: "7" },
+        basePrice: { amount: 1999, currency: "AUD" },
+        prices: [],
+        fulfilment: "stock",
+        stock: 4,
+        weightGrams: null,
+        media: [],
+      },
+    },
+  ]);
+  await expect(page.getByRole("row", { name: /Plain Band/ })).toBeVisible();
+});
+
+test("adds and edits a variant", async ({ page }) => {
+  const { solitaire } = products;
+  const [six, seven] = solitaire.variants;
+  const eight = { ...six!, variantId: "variant-8", sku: "RNG-TEST-PT-8", options: "US 8" };
+  const added = await fakeSave(page, "createVariant", {
+    result: { data: { ...solitaire, variants: [six, seven, eight] } },
+  });
+  const edited = await fakeSave(page, "updateVariant", {
+    result: { data: { ...solitaire, variants: [{ ...six, stock: 55 }, seven, eight] } },
+  });
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  await page
+    .getByRole("row", { name: /Test Solitaire Ring/ })
+    .getByRole("button", { name: "Expand" })
+    .click();
+  const variants = page.getByRole("table", { name: "Variants of Test Solitaire Ring" });
+
+  await page.getByRole("button", { name: "New variant" }).click();
+  const create = page.getByRole("dialog", { name: "New variant" });
+  await create.getByLabel("SKU").fill("RNG-TEST-PT-8");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(create.getByText("Choose one")).toBeVisible();
+  await expect(create.getByText("Enter a whole number, 0 or more")).toBeVisible();
+  await create.getByRole("combobox", { name: "Ring size" }).click();
+  await page.getByRole("option", { name: "US 8" }).click();
+  await create.getByRole("combobox", { name: "Availability" }).click();
+  await page.getByRole("option", { name: "Made to order" }).click();
+  await create.getByLabel("Own price in CN (CNY)").fill("5000");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(create).toBeHidden();
+  await expect(variants.getByRole("row", { name: /RNG-TEST-PT-8/ })).toBeVisible();
+  expect(added).toEqual([
+    {
+      productId: "product-1",
+      variant: {
+        sku: "RNG-TEST-PT-8",
+        optionValues: { ringSize: "8" },
+        basePrice: null,
+        prices: [{ marketId: "CN", price: { amount: 500000, currency: "CNY" } }],
+        fulfilment: "madeToOrder",
+        stock: null,
+        weightGrams: null,
+        media: [],
+      },
+    },
+  ]);
+
+  await variants.getByRole("button", { name: "Edit RNG-TEST-PT-6" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit variant" });
+  await expect(edit.getByLabel("Base price (AUD)")).toHaveValue("1299");
+  await edit.getByLabel("In stock").fill("55");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  await expect(variants.getByRole("row", { name: /RNG-TEST-PT-6/ })).toContainText("55");
+  expect(edited).toMatchObject([
+    {
+      variantId: "variant-6",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+      variant: { stock: 55, prices: [], optionValues: { ringSize: "6" } },
+    },
+  ]);
 });
 
 test("filters products by several categories", async ({ page }) => {

@@ -6,6 +6,8 @@ export const keys = {
   store: (storeId: string) => ({ PK: `STORE#${storeId}`, SK: "META" }),
   storePartition: (storeId: string) => `STORE#${storeId}`,
   categoryPrefix: "CAT#",
+  /** A product and all its variants. */
+  productPartition: (productId: string) => `PRODUCT#${productId}`,
   /** GSI1: products in a category. The sort key starts with the status, then the date. */
   categoryProducts: (storeId: string, categoryId: string) => `STORE#${storeId}#CAT#${categoryId}`,
   /** GSI1: all variants of a store, by SKU. */
@@ -32,7 +34,7 @@ function keysOf(entity: Entity) {
       };
     case "Product":
       return {
-        PK: `PRODUCT#${entity.productId}`,
+        PK: keys.productPartition(entity.productId),
         SK: "META",
         GSI1PK: keys.categoryProducts(entity.storeId, entity.categoryId),
         GSI1SK: `${entity.status.toUpperCase()}#${entity.createdAt}`,
@@ -41,7 +43,7 @@ function keysOf(entity: Entity) {
       };
     case "Variant":
       return {
-        PK: `PRODUCT#${entity.productId}`,
+        PK: keys.productPartition(entity.productId),
         SK: `VAR#${entity.variantId}`,
         GSI1PK: keys.storeVariants(entity.storeId),
         GSI1SK: entity.sku,

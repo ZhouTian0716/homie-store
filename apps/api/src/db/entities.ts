@@ -1,12 +1,17 @@
 import {
   buyingOptionsSchema,
-  fulfilmentSchema,
-  mediaListSchema,
+  marketIdSchema,
   moneySchema,
-  productStatusSchema,
-  productTagSchema,
+  slugSchema,
   textSchema,
 } from "@homie/shared/schemas/catalogue";
+import {
+  fulfilmentSchema,
+  mediaListSchema,
+  productStatusSchema,
+  productTagSchema,
+  skuSchema,
+} from "@homie/shared/schemas/product";
 import { z } from "zod";
 
 // What is stored in the table (Tech Stack §3.3). Keys are added in items.ts.
@@ -14,9 +19,7 @@ import { z } from "zod";
 export type Text = z.infer<typeof textSchema>;
 
 const localeSchema = z.enum(["en-AU", "zh-CN", "en-US"]);
-const marketIdSchema = z.enum(["AU", "CN"]);
 const idSchema = z.ulid();
-const slugSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 const recordFields = {
   createdAt: z.iso.datetime(),
@@ -136,7 +139,7 @@ export const variantSchema = z
     storeId: slugSchema,
     productId: idSchema,
     variantId: idSchema,
-    sku: z.string().regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/),
+    sku: skuSchema,
     options: z.record(z.string(), z.string()),
     /** Without this or a price for the market, the price is "on request". */
     basePrice: moneySchema.optional(),
