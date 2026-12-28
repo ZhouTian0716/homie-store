@@ -15,7 +15,7 @@ import {
 } from "material-react-table";
 
 interface AdminTableOptions<T extends MRT_RowData> {
-  /** What the rows are, in lower case: "stock items". Used in labels and messages. */
+  /** What the rows are, in lower case: "products". Used in labels and messages. */
   name: string;
   columns: MRT_ColumnDef<T>[];
   /** Result of the React Query call that loads the rows. */

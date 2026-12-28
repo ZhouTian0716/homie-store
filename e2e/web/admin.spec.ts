@@ -7,19 +7,19 @@ test.beforeEach(async ({ page }) => {
   await fakeCognito(page, { ...admin });
 });
 
-test("opens stock items from the sidebar and searches them", async ({ page }) => {
+test("opens products from the sidebar and searches them", async ({ page }) => {
   await page.goto("/admin-portal");
   await signIn(page, admin);
   await expect(page.getByRole("heading", { level: 1, name: "Admin portal" })).toBeVisible();
 
   await page
     .getByRole("navigation", { name: "Admin" })
-    .getByRole("link", { name: "Stock items" })
+    .getByRole("link", { name: "Products" })
     .click();
-  await expect(page).toHaveURL("/admin-portal/stock-items");
-  await expect(page.getByText("1-25 of 300")).toBeVisible();
+  await expect(page).toHaveURL("/admin-portal/products");
+  await expect(page.getByText("1-3 of 3")).toBeVisible();
 
-  await page.getByRole("searchbox", { name: "Search stock items" }).fill("-0300");
+  await page.getByRole("searchbox", { name: "Search products" }).fill("necklace");
   await expect(page.getByText("1-1 of 1")).toBeVisible();
 });
 
@@ -39,17 +39,17 @@ test("shows a product's variants, and finds products by SKU", async ({ page }) =
   await expect(page.getByRole("row", { name: /Test Cuff/ })).toContainText("On request");
 });
 
-test("filters stock items by several materials", async ({ page }) => {
-  await page.goto("/admin-portal/stock-items");
+test("filters products by several categories", async ({ page }) => {
+  await page.goto("/admin-portal/products");
   await signIn(page, admin);
   await page.getByRole("button", { name: "Show/Hide filters" }).click();
-  await page.getByRole("columnheader", { name: "Material" }).getByRole("combobox").click();
-  await page.getByRole("option", { name: "Platinum" }).click();
-  await page.getByRole("option", { name: "925 sterling silver" }).click();
+  await page.getByRole("columnheader", { name: "Category" }).getByRole("combobox").click();
+  await page.getByRole("option", { name: "Rings" }).click();
+  await page.getByRole("option", { name: "Bracelets" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("cell", { name: "Platinum" }).first()).toBeVisible();
-  await expect(page.getByRole("cell", { name: "925 sterling silver" }).first()).toBeVisible();
-  await expect(page.getByRole("cell", { name: "18K gold", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "Rings", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Bracelets", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Necklaces", exact: true })).toHaveCount(0);
 });
 
 test("lists users with their picture and type", async ({ page }) => {

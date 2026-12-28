@@ -1,7 +1,6 @@
 import type { User } from "../../packages/shared/src/schemas/user.js";
 import type { Page } from "@playwright/test";
 import type { AdminProduct } from "../../packages/shared/src/schemas/catalogue.js";
-import { listStockItems } from "../../apps/api/src/modules/stock-items/service.js";
 
 const clientId = "test-client";
 const userMediaUrl = "https://user-media.s3.ap-southeast-2.amazonaws.com";
@@ -118,15 +117,6 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     }
   });
 
-  await page.route("**/v1/trpc/admin.stockItems.list*", (route) => {
-    const signedIn = route.request().headers().authorization === `Bearer ${tokens.AccessToken}`;
-    return route.fulfill({
-      status: signedIn ? 200 : 401,
-      headers: { "access-control-allow-origin": "*" },
-      json: [{ result: { data: listStockItems() } }],
-    });
-  });
-
   const solitaire = {
     productId: "product-1",
     slug: "test-solitaire-ring",
@@ -171,12 +161,22 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
       },
     ],
   } satisfies AdminProduct;
-  await page.route("**/v1/trpc/admin.products.list*", (route) =>
-    route.fulfill({
+  const necklace = {
+    ...solitaire,
+    productId: "product-3",
+    slug: "test-necklace",
+    name: "Test Necklace",
+    category: "Necklaces",
+    variants: [{ ...solitaire.variants[0]!, variantId: "variant-necklace", sku: "NCK-TEST-PT" }],
+  } satisfies AdminProduct;
+  await page.route("**/v1/trpc/admin.products.list*", (route) => {
+    const signedIn = route.request().headers().authorization === `Bearer ${tokens.AccessToken}`;
+    return route.fulfill({
+      status: signedIn ? 200 : 401,
       headers: { "access-control-allow-origin": "*" },
-      json: [{ result: { data: [solitaire, cuff] } }],
-    })
-  );
+      json: [{ result: { data: [solitaire, cuff, necklace] } }],
+    });
+  });
 
   const jam = {
     id: "user-1",

@@ -3,7 +3,6 @@ import { demoTrpcRouter } from "../modules/demo/trpc.js";
 import { marketsRouter } from "../modules/markets/trpc.js";
 import { meRouter } from "../modules/me/trpc.js";
 import { productsAdminRouter, productsRouter } from "../modules/products/trpc.js";
-import { stockItemsAdminRouter } from "../modules/stock-items/trpc.js";
 import { storesRouter } from "../modules/stores/trpc.js";
 import { usersAdminRouter } from "../modules/users/trpc.js";
 import { router } from "./init.js";
@@ -19,7 +18,6 @@ export const appRouter = router({
   /** Everything in here must use `adminProcedure`. */
   admin: router({
     products: productsAdminRouter,
-    stockItems: stockItemsAdminRouter,
     users: usersAdminRouter,
   }),
 });

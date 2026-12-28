@@ -1,6 +1,6 @@
 // Settings for `pnpm dev`. On AWS, each site gets its own config.js (infra/lib/web-stack.ts).
 window.homieConfig = {
-  apiUrl: "http://localhost:3000",
+  apiUrl: "https://o647hhdefk.execute-api.ap-southeast-2.amazonaws.com",
   demoPage: true,
   demoNotice: true,
   // The dev user pool and file bucket (HomieStore-dev-Auth and -Media stack outputs). Not secret.

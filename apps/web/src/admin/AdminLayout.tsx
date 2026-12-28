@@ -1,5 +1,5 @@
 import { DEFAULT_LOCALE } from "@homie/shared";
-import { LogoutOutlined, MenuOutlined } from "@mui/icons-material";
+import { LogoutOutlined, MenuOpenOutlined, MenuOutlined } from "@mui/icons-material";
 import {
   AppBar,
   Box,
@@ -13,6 +13,7 @@ import {
   ListItemIcon,
   ListItemText,
   Toolbar,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
@@ -24,15 +25,28 @@ import { brand } from "../config/brand";
 import { logOut } from "../lib/auth";
 import { createAppTheme } from "../theme/theme";
 import { adminNav, adminRoot } from "./adminNav";
+import { getSidebarCollapsed, saveSidebarCollapsed } from "./sidebarPreference";
 
 const sidebarWidth = 240;
+const collapsedSidebarWidth = 64;
 const theme = createAppTheme(DEFAULT_LOCALE);
 
-/** Sidebar, top bar and main area. On small screens the sidebar opens from a menu button. */
+/**
+ * Sidebar, top bar and main area. On large screens the sidebar collapses to icons; on small
+ * screens it opens from a menu button.
+ */
 export function AdminLayout() {
   const { i18n } = useTranslation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(getSidebarCollapsed);
+  const desktopWidth = collapsed ? collapsedSidebarWidth : sidebarWidth;
+  const collapseLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
+
+  const toggleCollapsed = () => {
+    setCollapsed(!collapsed);
+    saveSidebarCollapsed(!collapsed);
+  };
 
   // Shared components are translated: keep them in English here, whatever the storefront used.
   useLayoutEffect(() => {
@@ -49,12 +63,18 @@ export function AdminLayout() {
           variant="permanent"
           sx={{
             display: { xs: "none", md: "block" },
-            width: sidebarWidth,
+            width: desktopWidth,
             flexShrink: 0,
-            "& .MuiDrawer-paper": { width: sidebarWidth, boxSizing: "border-box" },
+            transition: theme.transitions.create("width"),
+            "& .MuiDrawer-paper": {
+              width: desktopWidth,
+              boxSizing: "border-box",
+              overflowX: "hidden",
+              transition: theme.transitions.create("width"),
+            },
           }}
         >
-          <Sidebar />
+          <Sidebar collapsed={collapsed} />
         </Drawer>
         <Drawer
           open={menuOpen}
@@ -80,6 +100,17 @@ export function AdminLayout() {
               >
                 <MenuOutlined />
               </IconButton>
+              <Tooltip title={collapseLabel}>
+                <IconButton
+                  aria-label={collapseLabel}
+                  color="inherit"
+                  edge="start"
+                  onClick={toggleCollapsed}
+                  sx={{ display: { xs: "none", md: "inline-flex" } }}
+                >
+                  {collapsed ? <MenuOutlined /> : <MenuOpenOutlined />}
+                </IconButton>
+              </Tooltip>
               <Box sx={{ flexGrow: 1 }} />
               <ThemeModeToggle />
               <Button
@@ -104,35 +135,46 @@ export function AdminLayout() {
   );
 }
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({
+  collapsed = false,
+  onNavigate,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
   const { pathname } = useLocation();
   return (
     <Box component="nav" aria-label="Admin">
       <Toolbar sx={{ gap: 1, alignItems: "baseline", pt: 2 }}>
         <Typography variant="h6" component="span" sx={{ letterSpacing: "0.25em" }}>
-          {brand.wordmark}
+          {collapsed ? brand.wordmark.charAt(0) : brand.wordmark}
         </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Admin
-        </Typography>
+        {!collapsed && (
+          <Typography variant="body2" color="text.secondary">
+            Admin
+          </Typography>
+        )}
       </Toolbar>
       <List>
         {adminNav.map(({ label, path, Icon }) => {
           const current = path === adminRoot ? pathname === path : pathname.startsWith(path);
           return (
             <ListItem key={path} disablePadding>
-              <ListItemButton
-                component={RouterLink}
-                to={path}
-                selected={current}
-                aria-current={current ? "page" : undefined}
-                onClick={onNavigate}
-              >
-                <ListItemIcon sx={{ minWidth: 40 }}>
-                  <Icon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText primary={label} />
-              </ListItemButton>
+              <Tooltip title={collapsed ? label : ""} placement="right">
+                <ListItemButton
+                  component={RouterLink}
+                  to={path}
+                  selected={current}
+                  aria-current={current ? "page" : undefined}
+                  onClick={onNavigate}
+                  sx={{ minHeight: 48, px: collapsed ? 2.75 : 2 }}
+                >
+                  <ListItemIcon sx={{ minWidth: 40 }}>
+                    <Icon fontSize="small" />
+                  </ListItemIcon>
+                  {!collapsed && <ListItemText primary={label} />}
+                </ListItemButton>
+              </Tooltip>
             </ListItem>
           );
         })}

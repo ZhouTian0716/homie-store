@@ -1,14 +1,17 @@
 import { expect } from "@playwright/test";
+import { buildSeed } from "../seed/build.js";
 import { app } from "../src/app.js";
 import { test } from "./console.js";
+import { fakeTable, restoreTable } from "./fake-table.js";
 import { invoke } from "./invoke.js";
 import { attacker, clientId, createToken, trustTestTokens } from "./tokens.js";
 
-const listStockItems = (token?: string) =>
-  invoke(app, "GET", "/v1/trpc/admin.stockItems.list", {
+const listProducts = (token?: string) =>
+  invoke(app, "GET", "/v1/trpc/admin.products.list", {
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
 
+const seed = buildSeed();
 const realFetch = globalThis.fetch;
 let getUserCalls = 0;
 
@@ -22,40 +25,40 @@ function mockCognito(status: number, body: unknown) {
 
 test.beforeEach(() => {
   trustTestTokens();
+  fakeTable(seed);
   getUserCalls = 0;
   mockCognito(200, {});
 });
 
 test.afterEach(() => {
   globalThis.fetch = realFetch;
+  restoreTable();
 });
 
 test.describe("admin access", () => {
   test("lets an admin in, and asks Cognito only once", async () => {
     const token = createToken();
-    const res = await listStockItems(token);
+    const res = await listProducts(token);
     expect(res.statusCode).toBe(200);
-    expect((res.json as { result: { data: unknown[] } }).result.data).toHaveLength(300);
-    await listStockItems(token);
+    expect((res.json as { result: { data: unknown[] } }).result.data).toHaveLength(50);
+    await listProducts(token);
     expect(getUserCalls).toBe(1);
   });
 
   test("refuses customers", async () => {
-    expect((await listStockItems(createToken({ "cognito:groups": undefined }))).statusCode).toBe(
-      403
-    );
-    expect((await listStockItems(createToken({ "cognito:groups": ["vip"] }))).statusCode).toBe(403);
+    expect((await listProducts(createToken({ "cognito:groups": undefined }))).statusCode).toBe(403);
+    expect((await listProducts(createToken({ "cognito:groups": ["vip"] }))).statusCode).toBe(403);
     expect(getUserCalls).toBe(0);
   });
 
   test("refuses an admin who was signed out or disabled in Cognito", async () => {
     mockCognito(400, { __type: "NotAuthorizedException" });
-    expect((await listStockItems(createToken())).statusCode).toBe(401);
+    expect((await listProducts(createToken())).statusCode).toBe(401);
   });
 
   test("does not let anyone in when Cognito fails", async ({ logged }) => {
     mockCognito(500, { __type: "InternalErrorException" });
-    expect((await listStockItems(createToken())).statusCode).toBe(500);
+    expect((await listProducts(createToken())).statusCode).toBe(500);
     expect(logged.error[0]).toContain("GetUser failed");
   });
 
@@ -73,7 +76,7 @@ test.describe("admin access", () => {
   };
   for (const [name, token] of Object.entries(badTokens)) {
     test(`refuses a bad token: ${name}`, async () => {
-      expect((await listStockItems(token)).statusCode).toBe(401);
+      expect((await listProducts(token)).statusCode).toBe(401);
     });
   }
 
