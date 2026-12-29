@@ -46,6 +46,7 @@ const noRows: never[] = [];
 /** The checkbox and button columns. Hidden in every table until an admin shows them. */
 const selectColumn = "mrt-row-select";
 const rowActionsColumn = "mrt-row-actions";
+const rowExpandColumn = "mrt-row-expand";
 
 /**
  * The search box of an admin table. Material React Table 3 sets its search icon and clear button
@@ -98,7 +99,7 @@ export function useAdminTable<T extends MRT_RowData>({
     enableFullScreenToggle: false,
     enableColumnResizing: true,
     enableRowSelection: true,
-    enableRowActions: Boolean(renderRowActions),
+    enableRowActions: true,
     renderRowActions,
     // The dialogs only exist while they are needed, so they are always open.
     muiEditRowDialogProps: { open: true, ...muiEditRowDialogProps },
@@ -135,13 +136,14 @@ export function useAdminTable<T extends MRT_RowData>({
       pagination: { pageIndex: 0, pageSize: 25 },
       showGlobalFilter: true,
       columnVisibility: Object.fromEntries(
-        [selectColumn, rowActionsColumn, ...hiddenColumns].map((id) => [id, false])
+        [selectColumn, ...hiddenColumns].map((id) => [id, false])
       ),
     },
     displayColumnDefOptions: {
       // Lists them in the show/hide columns menu.
       [selectColumn]: { enableHiding: true },
       [rowActionsColumn]: { enableHiding: true },
+      [rowExpandColumn]: { enableHiding: true },
     },
     muiSearchTextFieldProps: searchFieldProps(name),
     muiTablePaperProps: { elevation: 0, variant: "outlined" },

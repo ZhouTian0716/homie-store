@@ -4,8 +4,7 @@ import {
   productUpdateInputSchema,
   type AdminProduct,
 } from "@homie/shared/schemas/product";
-import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
+import { MenuItem, TextField } from "@mui/material";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";

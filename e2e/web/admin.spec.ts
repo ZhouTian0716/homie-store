@@ -44,6 +44,15 @@ test("shows a product's variants, and finds products by SKU", async ({ page }) =
   await expect(page.getByRole("row", { name: /Test Cuff/ })).toContainText("On request");
 });
 
+test("shows the cover picture of products that have one", async ({ page }) => {
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  const pictureOf = (name: RegExp) => page.getByRole("row", { name }).locator("img");
+  await expect(pictureOf(/Test Solitaire Ring/)).toHaveAttribute("src", /[^/]\/front\.jpg$/);
+  await expect(pictureOf(/Test Cuff/)).toHaveCount(0); // no pictures or videos
+  await expect(pictureOf(/Test Necklace/)).toHaveCount(0); // the cover is a video
+});
+
 test("rows can be selected once the select column is shown", async ({ page }) => {
   await page.goto("/admin-portal/products");
   await signIn(page, admin);

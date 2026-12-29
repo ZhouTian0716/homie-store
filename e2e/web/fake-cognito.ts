@@ -162,6 +162,7 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     name: "Test Cuff",
     categoryId: "bracelets",
     category: "Bracelets",
+    media: [],
     status: "draft",
     markets: ["AU"],
     variants: [
@@ -186,6 +187,7 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     name: "Test Necklace",
     categoryId: "necklaces",
     category: "Necklaces",
+    media: [{ type: "video", path: "worn.mp4", isCover: true }],
     variants: [{ ...solitaire.variants[0]!, variantId: "variant-necklace", sku: "NCK-TEST-PT" }],
   } satisfies AdminProduct;
   await page.route("**/v1/trpc/admin.products.list*", (route) => {

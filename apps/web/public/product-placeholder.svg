@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <!-- Shown when a product has no picture. No text, so it works in every language. -->
+  <rect width="800" height="800" fill="#f4f5f2"/>
+  <!-- The gem from favicon.svg, centred. -->
+  <g transform="translate(400 400) scale(7) translate(-32 -37)" fill="none" stroke="#96b6c5" stroke-linejoin="round">
+    <path d="M20 22h24l8 10-20 20-20-20z" stroke-width="1.4"/>
+    <path d="M12 32h40M26 22l6 30 6-30" stroke-width="1"/>
+  </g>
+</svg>
