@@ -105,6 +105,7 @@ export async function listProducts(
           slug: category?.slug ?? "",
           name: category ? localise(category.name, locale) : "",
         },
+        image: pickImage(product.media, locale),
         attributes: describe(
           attributesOf(categories, product.categoryId),
           product.attributes,
@@ -119,6 +120,14 @@ export async function listProducts(
       };
     }),
   };
+}
+
+function pickImage(media: Product["media"] = [], locale: Locale) {
+  const images = media.filter(({ type }) => type === "image");
+  const image = images.find(({ isCover }) => isCover) ?? images[0];
+  if (!image) return null;
+  const { path, description } = image;
+  return { path, description: description ? localise(description, locale) : null };
 }
 
 function cheapest(candidates: Candidate[]) {

@@ -1,4 +1,5 @@
 import type { AppRouter } from "@homie/api/trpc";
+import type { Locale } from "@homie/shared";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { apiUrl } from "../config/api";
@@ -10,9 +11,14 @@ export const trpcClient = createTRPCClient<AppRouter>({
   links: [
     httpBatchLink({
       url: `${apiUrl}/v1/trpc`,
-      headers: async () => {
+      headers: async ({ opList }) => {
         const token = await getAccessToken();
-        return token ? { authorization: `Bearer ${token}` } : {};
+        // Set by calls whose answer depends on the page's language (storefront/useCatalogue.ts).
+        const locale = opList[0].context.locale as Locale | undefined;
+        return {
+          ...(token && { authorization: `Bearer ${token}` }),
+          ...(locale && { "accept-language": locale }),
+        };
       },
     }),
   ],

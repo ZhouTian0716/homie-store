@@ -17,7 +17,7 @@
     "eyebrow": "2027年前，即将上线",
     "title": "源自广东顶尖工坊的珠宝",
     "subtitle": "高级珠宝与时尚饰品，现货或按您的设计定制，服务澳大利亚和中国的顾客与企业。",
-    "primaryAction": "浏览系列",
+    "primaryAction": "浏览店铺",
     "secondaryAction": "定制设计"
   },
   "ranges": {
@@ -39,6 +39,31 @@
       "body": "为门店和网店提供批量及贴牌定制订单。"
     },
     "comingSoon": "即将推出"
+  },
+  "storefront": {
+    "title": "全部商品",
+    "filters": "筛选",
+    "clearFilters": "清除筛选",
+    "close": "关闭",
+    "category": "分类",
+    "allCategories": "全部商品",
+    "showing": "第 {{from}}–{{to}} 件，共 {{total}} 件",
+    "empty": "没有符合筛选条件的商品。",
+    "loadError": "无法加载商品，请重试。",
+    "retry": "重试",
+    "pages": "分页",
+    "sort": {
+      "label": "排序",
+      "newest": "最新上架",
+      "priceAsc": "价格从低到高",
+      "priceDesc": "价格从高到低"
+    },
+    "card": {
+      "priceFrom": "{{price}} 起",
+      "onRequest": "价格面议",
+      "readyStock": "现货",
+      "madeToOrder": "接单定制"
+    }
   },
   "footer": {
     "shop": "选购",

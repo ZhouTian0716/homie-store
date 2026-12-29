@@ -11,6 +11,10 @@ const DemoPage = lazy(() =>
   import("../pages/DemoPage").then((page) => ({ default: page.DemoPage }))
 );
 
+const StoreFrontPage = lazy(() =>
+  import("../pages/StoreFrontPage").then((page) => ({ default: page.StoreFrontPage }))
+);
+
 const AccountPage = lazy(() =>
   import("../account/AccountPage").then((page) => ({ default: page.AccountPage }))
 );
@@ -39,6 +43,14 @@ export function AppRoutes() {
       )}
       <Route path=":localeSegment" element={<LocaleLayout />}>
         <Route index element={<HomePage />} />
+        <Route
+          path="storefront"
+          element={
+            <Suspense fallback={null}>
+              <StoreFrontPage />
+            </Suspense>
+          }
+        />
         {demoPage && (
           <Route
             path="demo"

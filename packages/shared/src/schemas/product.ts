@@ -45,6 +45,8 @@ const loadedUpdatedAt = z.iso.datetime();
 
 // ---- products.list
 
+export const defaultPageSize = 10;
+
 export const productListInputSchema = z
   .object({
     /** Category slug. Includes its subcategories. Without it: the whole store. */
@@ -57,7 +59,7 @@ export const productListInputSchema = z
     sort: z.enum(["newest", "priceAsc", "priceDesc"]).default("newest"),
     /** `nextCursor` of the previous page. */
     cursor: z.number().int().nonnegative().default(0),
-    limit: z.number().int().min(1).max(60).default(24),
+    limit: z.number().int().min(1).max(60).default(defaultPageSize),
   })
   .prefault({});
 export type ProductListInput = z.infer<typeof productListInputSchema>;
@@ -68,6 +70,8 @@ export const productCardSchema = z.object({
   slug: z.string(),
   name: z.string(),
   category: z.object({ slug: z.string(), name: z.string() }),
+  /** The cover, or the first picture if the cover is a video. Null without any pictures. */
+  image: z.object({ path: z.string(), description: z.string().nullable() }).nullable(),
   attributes: z.object({ id: z.string(), label: z.string(), value: z.string() }).array(),
   /** Cheapest matching variant. Null means "price on request". */
   price: z

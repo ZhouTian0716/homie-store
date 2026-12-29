@@ -68,17 +68,10 @@ test("rows can be selected once the select column is shown", async ({ page }) =>
   await expect(page.getByText("1 of 3 row(s) selected")).toBeVisible();
 });
 
-/** The Actions column starts hidden, so this shows it first. */
 async function openEditDialog(page: Page, product: string) {
   await page.goto("/admin-portal/products");
   await signIn(page, admin);
-  const edit = page.getByRole("button", { name: `Edit ${product}` });
-  await expect(page.getByRole("row", { name: product })).toBeVisible();
-  await expect(edit).toHaveCount(0);
-  await page.getByRole("button", { name: "Show/Hide columns" }).click();
-  await page.getByRole("menuitem", { name: "Actions" }).getByRole("switch").click();
-  await page.keyboard.press("Escape");
-  await edit.click();
+  await page.getByRole("button", { name: `Edit ${product}` }).click();
   return page.getByRole("dialog", { name: "Edit product" });
 }
 

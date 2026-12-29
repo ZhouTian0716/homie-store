@@ -11,6 +11,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { SvgIconComponent } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
+import { Link as RouterLink } from "react-router";
 
 // Placeholder visuals until real (or AI-generated demo) photography arrives.
 const ranges: { key: "fine" | "fashion" | "custom" | "wholesale"; Icon: SvgIconComponent }[] = [
@@ -59,7 +60,7 @@ export function HomePage() {
             spacing={2}
             sx={{ justifyContent: "center" }}
           >
-            <Button variant="contained" size="large" href="#ranges">
+            <Button variant="contained" size="large" component={RouterLink} to="/storefront">
               {t("hero.primaryAction")}
             </Button>
             <Button variant="outlined" size="large" color="inherit" href="#ranges">

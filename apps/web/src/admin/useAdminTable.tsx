@@ -43,7 +43,7 @@ interface AdminTableOptions<T extends MRT_RowData> {
 }
 
 const noRows: never[] = [];
-/** The checkbox and button columns. Hidden in every table until an admin shows them. */
+/** Built-in columns that admins can show and hide. Only the checkboxes start hidden. */
 const selectColumn = "mrt-row-select";
 const rowActionsColumn = "mrt-row-actions";
 const rowExpandColumn = "mrt-row-expand";
@@ -99,7 +99,7 @@ export function useAdminTable<T extends MRT_RowData>({
     enableFullScreenToggle: false,
     enableColumnResizing: true,
     enableRowSelection: true,
-    enableRowActions: true,
+    enableRowActions: Boolean(renderRowActions),
     renderRowActions,
     // The dialogs only exist while they are needed, so they are always open.
     muiEditRowDialogProps: { open: true, ...muiEditRowDialogProps },

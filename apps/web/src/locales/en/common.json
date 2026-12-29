@@ -17,7 +17,7 @@
     "eyebrow": "Coming soon before 2027",
     "title": "Jewellery from Guangdong's finest workshops",
     "subtitle": "Fine and fashion pieces, ready to wear or made to your design, for shoppers and businesses in Australia and China.",
-    "primaryAction": "Explore the ranges",
+    "primaryAction": "Explore the storefront",
     "secondaryAction": "Custom design"
   },
   "ranges": {
@@ -39,6 +39,31 @@
       "body": "Bulk and own-brand orders for shops and online sellers."
     },
     "comingSoon": "Coming soon"
+  },
+  "storefront": {
+    "title": "All pieces",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "close": "Close",
+    "category": "Category",
+    "allCategories": "All products",
+    "showing": "Showing {{from}}–{{to}} of {{total}}",
+    "empty": "No pieces match these filters.",
+    "loadError": "Could not load the products. Please try again.",
+    "retry": "Try again",
+    "pages": "Pages",
+    "sort": {
+      "label": "Sort by",
+      "newest": "Newest",
+      "priceAsc": "Price: low to high",
+      "priceDesc": "Price: high to low"
+    },
+    "card": {
+      "priceFrom": "From {{price}}",
+      "onRequest": "Price on request",
+      "readyStock": "Ready stock",
+      "madeToOrder": "Made to order"
+    }
   },
   "footer": {
     "shop": "Shop",

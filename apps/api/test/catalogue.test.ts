@@ -159,6 +159,27 @@ test.describe("product list", () => {
     }
   });
 
+  test("shows the cover, or the first picture if the cover is a video", async () => {
+    const slug = "gumleaf-pendant";
+    const imageWith = async (media: Media[], headers = {}) => {
+      fakeTable(change(slug, ({ entityType }) => (entityType === "Product" ? { media } : {})));
+      const { items } = (await list({ limit: 60 }, headers)).data;
+      return items.find((item) => item.slug === slug)?.image;
+    };
+    const video: Media = { type: "video", path: "worn.mp4", isCover: true };
+    const side: Media = { type: "image", path: "side.jpg", isCover: false };
+    const description = { en: "Front view", "zh-CN": "正面" };
+    const front: Media = { type: "image", path: "front.jpg", description, isCover: true };
+    expect(await imageWith([side, front])).toEqual({
+      path: "front.jpg",
+      description: "Front view",
+    });
+    expect(await imageWith([side, front], china)).toMatchObject({ description: "正面" });
+    expect(await imageWith([video, side])).toEqual({ path: "side.jpg", description: null });
+    expect(await imageWith([video])).toBeNull();
+    expect(await imageWith([])).toBeNull();
+  });
+
   test("never sends the supplier to shoppers", async () => {
     fakeTable(change("gumleaf-pendant", () => ({ supplierId })));
     const { body } = await list({ limit: 60 });
