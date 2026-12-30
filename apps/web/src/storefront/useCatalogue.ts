@@ -3,7 +3,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocale } from "../app/useLocale";
 import { trpc, trpcClient } from "../lib/trpc";
 
-// The API answers in the language of the request, so the language is part of each query key.
+// The API answers in the language and currency of the request. Both follow from the locale, so it is
+// part of each query key.
 
 export function useProductList(input: Partial<ProductListInput>) {
   const locale = useLocale();

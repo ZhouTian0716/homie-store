@@ -1,16 +1,29 @@
 /**
  * Site languages. The URL starts with the locale's segment, e.g. `/en-au/...` or `/zh-cn/...`.
+ * Each belongs to a market, which decides the prices, currency and products shown.
  *
  * Adding a language = add an entry here + translation files in apps/web/src/locales.
  * `enabled: false` keeps a language ready but hidden (e.g. en-US until the US market opens).
  */
 export const LOCALES = {
-  "en-AU": { segment: "en-au", label: "English (Australia)", shortLabel: "EN", enabled: true },
-  "zh-CN": { segment: "zh-cn", label: "简体中文", shortLabel: "中文", enabled: true },
-  "en-US": { segment: "en-us", label: "English (US)", shortLabel: "EN-US", enabled: false },
+  "en-AU": {
+    segment: "en-au",
+    market: "AU",
+    label: "English (Australia)",
+    shortLabel: "EN",
+    enabled: true,
+  },
+  "zh-CN": { segment: "zh-cn", market: "CN", label: "简体中文", shortLabel: "中文", enabled: true },
+  "en-US": {
+    segment: "en-us",
+    market: "US",
+    label: "English (US)",
+    shortLabel: "EN-US",
+    enabled: false,
+  },
 } as const satisfies Record<
   string,
-  { segment: string; label: string; shortLabel: string; enabled: boolean }
+  { segment: string; market: string; label: string; shortLabel: string; enabled: boolean }
 >;
 
 export type Locale = keyof typeof LOCALES;

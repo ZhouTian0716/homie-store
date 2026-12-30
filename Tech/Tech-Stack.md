@@ -481,4 +481,4 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 
 - Record shapes are in `apps/api/src/db/entities.ts`, and all keys are built in `apps/api/src/db/items.ts`.
 - The API may only read the table until it has something to save.
-- The storefront does not call these queries yet, and the web app does not send `X-Store-Id` or `X-Market`. Without them the API uses the `jewellery` store and its default market.
+- The storefront sends `X-Market`, which follows from the locale in the URL (`packages/shared/src/locales.ts`). The web app does not send `X-Store-Id` yet, so the API uses the `jewellery` store.

@@ -38,9 +38,19 @@ const items = Array.from({ length: total }, (_, index): ProductList["items"][num
   createdAt: "2026-12-01T00:00:00.000Z",
 }));
 
-/** Stands in for the public API. Returns what the page asked for, with the language. */
+/** The same products at the Chinese market's price. */
+const chineseItems = items.map((item): ProductList["items"][number] => ({
+  ...item,
+  price: item.price && {
+    ...item.price,
+    from: { amount: 3303900, currency: "CNY" },
+    source: "converted",
+  },
+}));
+
+/** Stands in for the public API. Returns what the page asked for, with the language and market. */
 async function fakeCatalogue(page: Page) {
-  const requests: { input: ProductListInput; language: string | undefined }[] = [];
+  const requests: { input: ProductListInput; language?: string; market?: string }[] = [];
   await page.route("**/config.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
@@ -63,8 +73,10 @@ async function fakeCatalogue(page: Page) {
     const json = names.map((name, index) => {
       if (name === "categories.tree") return { result: { data: categories } };
       const input = inputs[index] as ProductListInput;
-      requests.push({ input, language: route.request().headers()["accept-language"] });
-      const found = input.filters.metal ? items.slice(0, 2) : items;
+      const { "accept-language": language, "x-market": market } = route.request().headers();
+      requests.push({ input, language, market });
+      const onSale = market === "CN" ? chineseItems : items;
+      const found = input.filters.metal ? onSale.slice(0, 2) : onSale;
       const data: ProductList = {
         items: found.slice(input.cursor, input.cursor + input.limit),
         total: found.length,
@@ -128,17 +140,19 @@ test("pages, filters and sorting are kept in the address", async ({ page }) => {
   await expect(page).toHaveURL("/en-au/storefront?sort=priceAsc");
 });
 
-test("asks for the products again when the language changes", async ({ page }) => {
+test("switching to Chinese shows prices in yuan", async ({ page }) => {
   const requests = await fakeCatalogue(page);
   await page.goto("/en-au/storefront");
   await expect(page.getByRole("article")).toHaveCount(defaultPageSize);
+  await expect(page.getByRole("article").first()).toContainText("$19.99");
   await page.getByRole("button", { name: "Language" }).click();
   await page.getByRole("menuitem", { name: "中文" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "全部商品" })).toBeVisible();
+  await expect(page.getByRole("article").first()).toContainText("¥33,039");
   // In development, React mounts twice, so the first request can be sent twice.
   await expect
-    .poll(() => [...new Set(requests.map(({ language }) => language))])
-    .toEqual(["en-AU", "zh-CN"]);
+    .poll(() => [...new Set(requests.map(({ language, market }) => `${language} ${market}`))])
+    .toEqual(["en-AU AU", "zh-CN CN"]);
 });
 
 test("filters open from a button on a phone", async ({ page }) => {
