@@ -1,7 +1,7 @@
 # Business Plan — Jewellery Sourcing & Online Store (Working Name: `homie-store`)
 
 > Status: **DRAFT — Stage 0 (planning)**. No code is written until this document and [Tech-Stack.md](../Tech/Tech-Stack.md) are signed off.
-> Last updated: 2026-12-22 (revised after Jam's visit to Panyu and Meilong, and the team's answers to Q2–Q23)
+> Last updated: 2027-01-01 (the cart is kept in the browser, not across devices). Main revision: 2026-12-22 (after Jam's visit to Panyu and Meilong, and the team's answers to Q2–Q23)
 >
 > **Team (Q16):** Jam: product owner and content · Jam's China partner *(name TBC)*: China market · Joe: developer and Australia market
 > (Ownership and company details are not final; the site reads them from configuration, see Q17.)
@@ -58,7 +58,7 @@ The site offers **both** buying options on the same products: a cart for retail 
 | Role | Who | What they can do |
 | --- | --- | --- |
 | **Guest** | Anonymous visitor | Browse, search and filter products, switch market/language, and **use the cart fully** (add, change, see totals in their currency) so they get a real feel for prices. **Can send a quote request** with an email address and no account. **Must sign up** to place an order (Stage 2) or send a custom design request (Q2). |
-| **Customer / trade buyer** | Signed-up user | Everything a guest can do, plus submitting requests (and orders from Stage 2), a saved cart across devices, a profile (with optional company details for trade buyers) and a list of their requests |
+| **Customer / trade buyer** | Signed-up user | Everything a guest can do, plus submitting requests (and orders from Stage 2), their own cart in the browser they use, a profile (with optional company details for trade buyers) and a list of their requests |
 | **Admin** | All starting team members: Jam, her China partner, Joe (Q7) | Manage storefronts, markets, categories, products, translations, prices, images, stock, **suppliers (private)**, **quote and custom design requests** and **business details** |
 
 ### 2.1 Where the products come from: Panyu and Meilong
@@ -123,7 +123,7 @@ What this means for the platform:
   - Exchange rates are typed in by the admin for now, not fetched from an outside service. Prices therefore never change unexpectedly, and the site doesn't depend on another service.
   - For wholesale, the site can show the price as "on request" plus the minimum order.
 - **Availability:** a product can be sold in some markets but not others.
-- **One cart = one market.** A cart's currency matches its market. Switching market re-prices the cart and removes items that are not sold there.
+- **One cart = one market.** A cart's currency matches its market. Each market has its own cart: switching market shows that market's cart, and switching back shows the first one again.
 - **Payments:** Stripe for AU (and the US later), and WeChat Pay/Alipay for China. The platform supports more than one payment provider, chosen per market. This is built in Stage 2 but designed for now.
 
 ### China: important considerations
@@ -173,7 +173,7 @@ The MVP is a **working demo for the team**, not a public launch. It needs no reg
 - **Market & language switcher** in the header. All site text translatable, with prices and dates formatted per market. For the review, **AU and CN** are switched on. The US configuration exists but is off (Q20).
 - Account: sign up with email, email verification, sign in, sign out, forgot/reset password
 - Profile: name, phone (optional), preferred market and language, marketing opt-in flag (stored only; not used until Stage 3), **optional company name, country and business type** for trade buyers
-- Cart: add, update quantity, remove, see totals; **guests can do all of this** (kept in the browser) and the cart is **merged into the customer's saved cart on sign-in** (Q2)
+- Cart: add, update quantity, remove, see totals; **guests can do all of this** (Q2). The cart is kept in the browser, one per account and market. At sign-in, what a guest added moves into the account's cart. It does not follow the customer to another device
 - Cart shows subtotal in the market's currency. For guests, the "Checkout" button asks them to sign up or sign in. For signed-in customers it shows "coming soon" until Stage 2.
 - **Request a quote:** from a product page or the cart, a buyer sends the items and quantities, optional target price, custom needs (logo, packaging, metal colour), country and contact details. **Guests can send one** with an email address (Q2); signed-in buyers have their details filled in and see their past requests and their status. Guests can't attach files. Available in AU and CN (Q12).
 - **Custom design request:** from a "Custom design" page, or "Customise this design" on a product. The buyer gives a description, up to 5 reference images or sketches, material and stone preferences, size, quantity, budget range, deadline and contact details. **Sign-in required to submit** (a guest is asked to sign up first, and the form keeps what they typed), because it includes image uploads. Buyers see it with their other requests.
@@ -225,7 +225,7 @@ That is a tight timeline for one developer and this scope. The work is therefore
 
 | Priority | What |
 | --- | --- |
-| **Must** (needed for a useful review) | Catalogue with variants, multi-option filters and keyword search; AU and CN with translations and prices; full guest cart; sign-up, sign-in and saved cart; admin for categories, products, variants, prices and images; AI demo catalogue and demo notice; deployed on AWS |
+| **Must** (needed for a useful review) | Catalogue with variants, multi-option filters and keyword search; AU and CN with translations and prices; full guest cart; sign-up and sign-in that keep the cart; admin for categories, products, variants, prices and images; AI demo catalogue and demo notice; deployed on AWS |
 | **Should** | Quote and custom design requests with sign-in and the request inbox; suppliers; business details settings; converted pricing mode with exchange rates; buying options per market |
 | **Could follow after the review** | Separate `prod` environment (the review can run on `dev`); the second-storefront and new-market tests; testing from inside China |
 
@@ -236,7 +236,7 @@ Must:
 - [ ] A guest can browse, search (English and Chinese) and filter on several options at once, on a phone and a desktop
 - [ ] A guest can switch between AU and CN and see translated text, the right currency and market-specific prices
 - [ ] A guest can use the cart fully, and is asked to sign up when trying to check out or submit a request
-- [ ] A customer can sign up, verify their email, sign in, and see the same cart (including what they added as a guest) on a second device
+- [ ] A customer can sign up, verify their email, sign in, and still see what they added to the cart as a guest, in the same browser
 - [ ] An admin can create a category and a product with variants, prices, translations and images, publish it, and see it live
 - [ ] An admin can switch a product between ready stock and made to order, and the product page updates
 - [ ] The AI-generated demo catalogue (Q23) is loaded and the demo notice shows on every page
@@ -394,6 +394,7 @@ All questions are answered except **Q19 (on hold)**, which Q16's legal structure
 | 2026-12-22 | Email sign-in first; China phone-number sign-in later (Q14) |
 | 2026-12-22 | Domains later: `.com.au` and `.com.cn` (Q15) |
 | 2026-12-22 | MVP review target: 2–3 weeks, about 5–12 January 2027 (Q8) |
+| 2027-01-01 | The cart is kept in the browser, one per account and market, and not across devices. Few shoppers need that early on, and it keeps the system simpler |
 | *(at review)* | Go / no-go, business location and structure (Q16, Q19), which part of Stage 2 comes first |
 
 ---

@@ -1,7 +1,7 @@
 # Tech Stack & Architecture — Stage 1
 
 > Status: **Stage 1 started.** Round 1 (monorepo, CI, web shell, CDK web hosting) is built and deployed to `dev`; see §8. Goes with [Business-Plan.md](../Business/Business-Plan.md).
-> Last updated: 2026-12-25 (tRPC for our own API; MVP on free AWS addresses; AU + CN; requests; private suppliers; configurable business details; search, facets, pricing modes, sign-in to submit)
+> Last updated: 2027-01-01 (cart stays in the browser, D23; quote requests on hold, retail first). Before that, 2026-12-25 (tRPC for our own API; MVP on free AWS addresses; AU + CN; requests; private suppliers; configurable business details; search, facets, pricing modes, sign-in to submit)
 
 ---
 
@@ -137,7 +137,7 @@ The web app sends these on each API call as headers: `X-Store-Id`, `X-Market`, `
 - **Layers inside each module:** `trpc` or `routes` (input/output checked with Zod) → `service` (business rules) → `repository` (DynamoDB). Only repositories touch DynamoDB.
 - **Request context middleware** resolves `store`, `market` and `locale` once per request and puts them on `req.ctx`. Services use them and never read headers directly.
 - **Localised responses:** public catalogue endpoints return product text in the requested locale (falling back to the store's default language) and the price for the requested market only. Admin endpoints return all translations and all market prices.
-- **Domain events:** services publish events to EventBridge (`customer.registered`, `product.published`, `cart.updated`, `quote.requested`). Nothing subscribes in Stage 1.
+- **Domain events:** services publish events to EventBridge (`customer.registered`, `product.published`, `quote.requested`). Nothing subscribes in Stage 1.
 - **Auth:** the API verifies the Cognito JWT itself (signature, expiry, issuer, client) and puts the user in the tRPC context. Three procedure types enforce access: `publicProcedure`, `customerProcedure` and `adminProcedure` (checks `cognito:groups`). API Gateway can't do this per route, because all tRPC calls share one path and one batched request can mix public and signed-in calls.
 - **Errors:** a consistent JSON error shape `{ error: { code, message, details? } }`, where `code` is stable so the web app can show a translated message. That is the REST shape. tRPC errors use tRPC's own shape, with a `code` and, for invalid input, `fieldErrors`. Unexpected errors always return a generic message.
 - **Versioning:** `/v1/...` prefix, for both tRPC (`/v1/trpc`) and REST.
@@ -155,10 +155,7 @@ A **query** reads data, a **mutation** changes it. All are called through tRPC.
 | query | `products.search` (keyword, category, filters, sort) | public | Keyword search (English and Chinese) with the same filters and facets |
 | query | `products.bySlug` | public | Product detail (localised, market price) |
 | query + mutation | `me.get`, `me.update` | customer | Profile (incl. preferred market/locale) |
-| query | `cart.get` | customer | Get saved cart for the current store + market |
-| mutation | `cart.setItem` | customer | Add / set quantity |
-| mutation | `cart.removeItem` | customer | Remove item |
-| mutation | `cart.merge` | customer | Merge guest (browser) cart on sign-in |
+| query | `cart.preview` | public | Current names, prices, availability and subtotal for the cart in the browser. Saves nothing (D23, [cart design](Notes/cart-design.md)) |
 | mutation | `quotes.create` | public or customer | Send a request: `type: "quote"` (items, quantities, custom needs) or `type: "customDesign"` (description, material, stones, size, quantity, budget, deadline, optional base product, attachment keys), plus contact. **Guests may send `quote` only** (email required, no attachments); `customDesign` needs sign-in (Business Plan Q2). Rejected if that type is off for the market. Rate-limited |
 | mutation | `quotes.createUploadUrl` | customer | Presigned S3 upload for a reference image (JPEG/PNG/WebP/HEIC, max 10 MB, max 5 per request), rate-limited |
 | query | `quotes.listMine` | customer | The customer's own quote requests and their status |
@@ -184,7 +181,6 @@ One table with `PK`/`SK` and two GSIs, on-demand billing, point-in-time recovery
 | Product | `PRODUCT#<productId>` | `META` | `STORE#<storeId>#CAT#<categoryId>` / `<status>#<createdAt>` | `STORE#<storeId>#SLUG` / `<slug>` |
 | Variant | `PRODUCT#<productId>` | `VAR#<variantId>` | `STORE#<storeId>#VARIANT` / `<sku>` | |
 | Customer profile | `USER#<cognitoSub>` | `PROFILE` | | |
-| Cart item | `USER#<cognitoSub>` | `CART#<storeId>#<marketId>#<variantId>` | | |
 | Supplier | `STORE#<storeId>` | `SUPPLIER#<supplierId>` | | |
 | Quote request | `QUOTE#<quoteId>` | `META` | `STORE#<storeId>#QUOTE` / `<status>#<createdAt>` | `USER#<cognitoSub>#QUOTE` / `<createdAt>` (signed-in only) |
 
@@ -225,7 +221,6 @@ Main access patterns:
 - All variants of a store, or one by SKU: GSI1 `STORE#id#VARIANT`. Without it, a product list would need one query per product
 - Product by slug: GSI2
 - Product + all variants: `PK=PRODUCT#id`
-- Customer's cart for a store + market: `PK=USER#sub, begins_with(SK, CART#<storeId>#<marketId>#)`
 - Admin quote inbox by status, newest first: GSI1 `STORE#id#QUOTE`, `begins_with(SK, NEW#)`
 - A customer's own quote requests: GSI2 `USER#sub#QUOTE`
 
@@ -255,7 +250,7 @@ Conventions:
 - One User Pool shared by all storefronts and markets. Sign-in with email; self sign-up on; email verification required.
 - Groups: `admin`, added by hand in the Cognito console ([userpool-operation.md](Notes/userpool-operation.md)). Customers have no group. Stage 1 admins: every starting team member (Jam, her China partner, Joe; Business Plan Q7).
 - **User details live in Cognito, the source of truth** (D20): given and family name (required by our form), phone, gender and address (optional), under Cognito's standard attribute names. Users edit them in "My account". The Zod schema and the conversion to and from Cognito are in `packages/shared/src/schemas/user-profile.ts`. `picture` holds the path of the file in the user media bucket (§3.5), not a link: signed links expire.
-- **Everything else points to the user by `sub`**, Cognito's permanent user ID: carts, requests and orders store the `sub`, never the email. When we need the person's details, the API looks them up in Cognito by `sub`. Orders also copy the name, phone and address used, so later profile edits don't change old orders.
+- **Everything else points to the user by `sub`**, Cognito's permanent user ID: requests and orders store the `sub`, never the email. When we need the person's details, the API looks them up in Cognito by `sub`. Orders also copy the name, phone and address used, so later profile edits don't change old orders.
 - **What guests can submit (Business Plan Q2):** guests can browse, use the cart and **send quote requests** (email required) without an account. Custom design requests (they upload images) and orders (Stage 2) need a signed-in customer. A guest quote is linked to the customer if they later sign up with the same verified email. The web app keeps the cart and any half-filled form in `localStorage` through sign-up, email verification and sign-in, then returns the user to where they were.
 - **Later (Q14):** email sign-in first. Phone-number sign-in for China is added later; the user ID stays the same.
 - An app client for the web (no secret, SRP auth). Hosted UI is not used; MUI forms call Amplify Auth instead, so all sign-in screens are translated by our own i18n.
@@ -317,7 +312,7 @@ Two buckets per environment:
 - **Fonts:** self-hosted Latin brand font. For Chinese, use the system font stack (`PingFang SC`, `Microsoft YaHei`, `Noto Sans SC`), because Chinese web fonts are very large.
 - **Layout:** components must handle text length changes (Chinese is shorter, English longer). Avoid fixed-width buttons and labels.
 - `<html lang>` and page titles update with the locale.
-- **Guest cart:** fully usable without an account (Business Plan Q2). Stored in `localStorage` per store + market, priced through the public API (so guests see real market prices), and merged via `cart.merge` after sign-in.
+- **Cart:** the same for guests and customers, and fully usable without an account (Business Plan Q2). Kept in Redux and `localStorage`, one per account and market, and priced through the public API. A guest's cart moves into the account's at sign-in. Not saved in our database (D23). See the [cart design](Notes/cart-design.md).
 - **Country domains later (Business Plan Q15):** `.com.au` and `.com.cn` can both point at the same CloudFront site. A small host → default market map in config decides where `/` sends a first-time visitor. Market and language stay in the URL path, so links are the same on both domains.
 
 #### Working in China
@@ -421,6 +416,7 @@ CDK app in `infra/`, split into stacks by concern and lifetime:
 | D20 | Cognito is the source of truth for user details; our data stores only the `sub` | One place to edit, nothing to keep in sync. Limits: Cognito returns 60 users per call, unsorted, and its search covers only a few fields. The admin user list loads everyone and sorts and searches in the browser, which suits up to a few thousand users. After that, copy users to DynamoDB for searching only | User details in DynamoDB, kept in sync with Cognito |
 | D21 | One bucket for users' files: profile pictures are public to view, everything else is private, and uploads use presigned links. Cognito `picture` holds the path | Pictures show anywhere without an API call; design ideas stay private; files never pass through the Lambda; the path still works if the bucket or domain changes | Presigned download links for pictures too (an API call per picture, no caching); a fully public bucket |
 | D22 | "Last active" saved on the user (`custom:last_active`) by a Cognito pre-token-generation trigger | Runs at sign-in and on each hourly token renewal, so it shows activity, not only logins; no database or paid plan | Post-authentication trigger (sign-ins only, and people stay signed in for 30 days); Cognito Plus plan sign-in history |
+| D23 | The cart stays in the browser (Redux + `localStorage`), for guests and customers alike | One per account and market. Simple, and no database reads or writes for carts that are never bought. The order is the record that matters. Limits: no cart across devices, no forgotten-cart emails | Cart items in DynamoDB for customers, merged with the guest cart at sign-in (possible later) |
 
 ---
 

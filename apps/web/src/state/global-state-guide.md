@@ -88,14 +88,16 @@ A slice is one piece of state with the actions that change it. The names below a
 
 ## Plan: shopping cart
 
-Suggested, not decided yet. The full design will go in `Tech/Notes/cart-design.md`.
+Agreed, not built yet. The full design is in [cart-design.md](../../../../Tech/Notes/cart-design.md).
 
-- Keep only variant IDs and quantities. Prices and stock always come fresh from the API, so an old price is never shown.
-- Guests: saved in `localStorage`, separately for each store and market.
-- Signed-in customers: the cart saved on the server is the main copy. The guest cart is merged into it at sign-in.
+- The cart works the same for guests and signed-in customers. It is not saved in the database.
+- Redux holds only variant IDs and quantities. Names, prices and availability come fresh from the API through React Query.
+- There is one cart per account and market. Redux holds the one on show. A guest's cart moves into the account's at sign-in.
+- A listener outside the reducers saves it in `localStorage` after each change.
 
 ## Changes
 
 | Date       | Change                                          |
 | ---------- | ----------------------------------------------- |
 | 2027-01-01 | Redux Toolkit installed and connected. No state |
+| 2027-01-01 | Cart designed: browser only, no server copy     |

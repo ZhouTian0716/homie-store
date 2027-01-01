@@ -65,7 +65,7 @@ This is the main part. Mature platforms handle these quietly.
 ### Stock
 
 - [ ] **Two people buy the last ring.** Reduce stock in the same database transaction that creates the order, only if enough is left. DynamoDB [supports this](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html).
-- [ ] **Exact stock counts are public** on the product page, so competitors see them too, and they can be a minute old. With the cart: check stock again when adding and at checkout, and decide whether to show "Only a few left" instead of the number.
+- [ ] **Exact stock counts are public** on the product page, so competitors see them too, and they can be a minute old. Decided: show "Only a few left" at 3 or fewer instead of the number, and check stock again in the cart and at checkout. To be built with the [cart](../Tech/Notes/cart-design.md).
 - [ ] **Stock held by an unpaid checkout** must be released after a time limit.
 - [ ] **Keep a history of stock changes** (sold, returned, damaged, corrected), not just the current number.
 - [ ] **Returned does not mean sellable.** Someone must check the item first.
@@ -105,6 +105,8 @@ This is the main part. Mature platforms handle these quietly.
 8. **Write down how to run it.** Someone else should be able to deploy, refund and restore from the notes.
 
 ## 5. Order of work
+
+> **Changed on 1 January 2027:** there is no fixed release date now, and Joe sets the pace. Retail comes first: cart, then checkout (step 3). Quotes wait until they are discussed with Jam, and so does step 2, which depends on them.
 
 | Step                               | Goal                                                                       | Done when                                           |
 | ---------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------- |

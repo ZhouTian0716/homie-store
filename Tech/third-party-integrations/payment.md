@@ -41,8 +41,8 @@ Good to know:
 
 | Needed                | Today                                      | Why                                                               |
 | --------------------- | ------------------------------------------ | ----------------------------------------------------------------- |
-| Product detail page   | Not built. Cards in the listing link nowhere | Shoppers must choose a variant                                  |
-| Cart                  | Not built                                  | It is what gets paid for                                          |
+| Product detail page   | Built                                      | Shoppers must choose a variant                                    |
+| Cart                  | [Designed](../Notes/cart-design.md), not built | It is what gets paid for                                          |
 | Delivery address step | One address in the Cognito profile         | Pre-fill from it, let the customer change it, then copy it to the order |
 | Shipping price        | Not stored anywhere                        | Must be in the total before paying                                |
 | Order pages           | Not built                                  | Customer: my orders. Admin: list, ship, refund                    |
@@ -52,7 +52,7 @@ Good to know:
 - [ ] **Stripe sandbox**, with Stripe's command line tool to test messages locally
 - [ ] **Secrets Manager** for the Stripe API key and webhook secret, one pair per environment
 - [ ] **Webhook route before `express.json()`** in `app.ts`. Stripe signs the exact raw body, so parsing it first breaks the check
-- [ ] **More database permissions.** The API can only read and put today. It also needs `UpdateItem` (stock), `DeleteItem` (cart) and `ConditionCheckItem`
+- [ ] **More database permissions.** The API can only read and put today. It also needs `UpdateItem` (stock) and `ConditionCheckItem`
 - [ ] **A scheduled job** for abandoned checkouts (§3)
 - [ ] **An alarm** when a webhook fails or a paid order can't be processed
 - [ ] **A safety lock:** refuse a live Stripe key while the store's `demoMode` is on, so demo products can never be sold
@@ -113,7 +113,6 @@ All go in the existing table. No new index is needed.
 
 | Entity         | PK                        | SK                                      | GSI1 (PK / SK)                                | GSI2 (PK / SK)                      |
 | -------------- | ------------------------- | --------------------------------------- | --------------------------------------------- | ----------------------------------- |
-| Cart item      | `USER#<sub>`              | `CART#<storeId>#<marketId>#<variantId>` |                                               |                                     |
 | Order          | `ORDER#<orderNumber>`     | `META`                                  | `STORE#<storeId>#ORDER` / `<STATUS>#<createdAt>` | `USER#<sub>#ORDER` / `<createdAt>` |
 | Payment        | `ORDER#<orderNumber>`     | `PAYMENT#<paymentId>`                   |                                               |                                     |
 | Refund         | `ORDER#<orderNumber>`     | `REFUND#<refundId>`                     |                                               |                                     |
@@ -125,7 +124,7 @@ Parcels are separate records too: see `Shipment` in the [shipping plan](shipping
 
 One query on `ORDER#<orderNumber>` reads an order with its payments, refunds, shipments and history. GSI1 gives the admin their list by status, and gives the scheduled job its unpaid orders.
 
-**Cart item:** `productId`, `variantId`, `quantity`. **No price:** it is always worked out fresh. Guests keep the same shape in the browser.
+**The cart is not in the database.** It stays in the browser, for guests and customers alike, as `variantId` and `quantity`. **No price:** it is always worked out fresh. See the [cart design](../Notes/cart-design.md).
 
 **Order:** a frozen copy of the sale. Later product edits never change it.
 
@@ -257,7 +256,7 @@ The left column is a small addition now. Adding it later would mean changing liv
 
 | Step                      | What                                                                | Done when                                        |
 | ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------ |
-| **1. Shop basics**        | Product page, cart for guests and customers                         | A visitor can fill a cart and see the total      |
+| **1. Shop basics**        | Product page (built), cart for guests and customers                 | A visitor can fill a cart and see the total      |
 | **2. Order foundations**  | Entities above, totals and GST, holding and releasing stock         | Tests pass without Stripe                        |
 | **3. Stripe in a sandbox** | Checkout, webhook, scheduled job                                   | A test card pays an order on dev                 |
 | **4. Running it**         | My orders, admin orders, tracking, refunds, tax invoice             | An admin can handle an order from start to finish |

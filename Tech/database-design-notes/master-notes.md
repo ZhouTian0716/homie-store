@@ -222,9 +222,10 @@ Planned in [Tech-Stack.md §3.3](../Tech-Stack.md). None of these exist in the c
 | Entity           | PK                  | SK                                       |
 | ---------------- | ------------------- | ---------------------------------------- |
 | Customer profile | `USER#<cognitoSub>` | `PROFILE` (profiles are in Cognito today) |
-| Cart item        | `USER#<cognitoSub>` | `CART#<storeId>#<marketId>#<variantId>`  |
 | Supplier         | `STORE#<storeId>`   | `SUPPLIER#<supplierId>`                  |
 | Quote request    | `QUOTE#<quoteId>`   | `META`                                   |
+
+The cart is not planned for the database: it stays in the browser ([cart design](../Notes/cart-design.md)).
 
 Orders, payments, refunds and stock history are designed in the [payment plan](../third-party-integrations/payment.md), and shipments in the [shipping plan](../third-party-integrations/shipping.md).
 
