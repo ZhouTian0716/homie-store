@@ -9,7 +9,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { trpc } from "../../lib/trpc";
 import { emptyVariant } from "../emptyVariant";
-import { showSavedProduct } from "../showSavedProduct";
+import { showSavedProduct } from "../adminProducts";
 import { DialogForm } from "./DialogForm";
 import { NumberField } from "./NumberField";
 import { VariantFields } from "./VariantFields";

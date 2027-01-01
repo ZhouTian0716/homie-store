@@ -176,7 +176,7 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
         fulfilment: "madeToOrder",
         stock: null,
         weightGrams: null,
-        updatedAt: "2026-12-01T00:00:00.000Z",
+        updatedAt: "2026-12-05T00:00:00.000Z",
       },
     ],
   } satisfies AdminProduct;

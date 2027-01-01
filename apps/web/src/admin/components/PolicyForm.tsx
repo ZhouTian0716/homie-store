@@ -22,6 +22,7 @@ import { queryClient } from "../../lib/queryClient";
 import { trpc } from "../../lib/trpc";
 import { uploadPolicyImage } from "../uploadPolicyImage";
 import { RichTextEditor } from "./RichTextEditor";
+import { SaveError } from "./SaveError";
 
 interface PolicyFormProps {
   id: PolicyId;
@@ -93,14 +94,7 @@ export function PolicyForm({ id, policy, onDirtyChange }: PolicyFormProps) {
           </Button>
         </Stack>
 
-        {save.error && (
-          <Alert severity="error">
-            {/* The API words this one for the admin. */}
-            {save.error.data?.code === "CONFLICT"
-              ? save.error.message
-              : "Could not save. Please try again."}
-          </Alert>
-        )}
+        <SaveError error={save.error} />
         {errors.content && (
           <Alert severity="error">
             This text can&apos;t be saved. It is too long, or has something the editor does not

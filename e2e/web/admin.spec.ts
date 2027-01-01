@@ -90,11 +90,12 @@ test("rows can be selected once the select column is shown", async ({ page }) =>
   await expect(page.getByText("1 of 3 row(s) selected")).toBeVisible();
 });
 
-async function openEditDialog(page: Page, product: string) {
+async function openEditPage(page: Page, product: string) {
   await page.goto("/admin-portal/products");
   await signIn(page, admin);
-  await page.getByRole("button", { name: `Edit ${product}` }).click();
-  return page.getByRole("dialog", { name: "Edit product" });
+  await page.getByRole("link", { name: `Edit ${product}` }).click();
+  await expect(page).toHaveURL(/\/admin-portal\/products\/[^/]+\/edit$/);
+  return page.getByRole("form", { name: "Edit product" });
 }
 
 /** Stands in for a save in the API, and collects what the page sends. */
@@ -112,15 +113,20 @@ async function fakeSave(page: Page, procedure: string, answer: object, status = 
 }
 
 test("edits a product and its pictures and videos", async ({ page }) => {
-  const renamed = { ...products.solitaire, name: "Renamed Ring", status: "draft" };
+  const renamed = {
+    ...products.solitaire,
+    name: "Renamed Ring",
+    status: "draft",
+    updatedAt: "2026-12-06T00:00:00.000Z",
+  };
   const saved = await fakeSave(page, "update", { result: { data: renamed } });
-  const dialog = await openEditDialog(page, "Test Solitaire Ring");
-  await dialog.getByLabel("Name", { exact: true }).fill("Renamed Ring");
-  await dialog.getByRole("combobox", { name: "Status" }).click();
+  const form = await openEditPage(page, "Test Solitaire Ring");
+  await form.getByLabel("Name", { exact: true }).fill("Renamed Ring");
+  await form.getByRole("combobox", { name: "Status" }).click();
   await page.getByRole("option", { name: "Draft" }).click();
 
   // Add a picture and describe it. The Chinese text needs an English one.
-  await dialog.getByLabel("Add pictures or videos").setInputFiles({
+  await form.getByLabel("Add pictures or videos").setInputFiles({
     name: "side.png",
     mimeType: "image/png",
     buffer: Buffer.from(
@@ -128,27 +134,27 @@ test("edits a product and its pictures and videos", async ({ page }) => {
       "base64"
     ),
   });
-  const added = dialog.getByRole("group", { name: "Picture 3" });
+  const added = form.getByRole("group", { name: "Picture 3" });
   await added.getByLabel("Chinese description").fill("侧面");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await form.getByRole("button", { name: "Confirm" }).click();
   await expect(added.getByText("Needed if there is a Chinese one")).toBeVisible();
   await added.getByLabel("Description", { exact: true }).fill("Side view");
 
   // Removing the cover passes it on.
-  await dialog
+  await form
     .getByRole("group", { name: "Picture 1" })
     .getByRole("button", { name: "Remove" })
     .click();
   await expect(
-    dialog.getByRole("group", { name: "Video 1" }).getByRole("radio", { name: "Cover" })
+    form.getByRole("group", { name: "Video 1" }).getByRole("radio", { name: "Cover" })
   ).toBeChecked();
-  await dialog
+  await form
     .getByRole("group", { name: "Picture 2" })
     .getByRole("radio", { name: "Cover" })
     .check();
 
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await form.getByRole("button", { name: "Confirm" }).click();
+  await expect(page).toHaveURL("/admin-portal/products");
   expect(saved).toEqual([
     {
       productId: "product-1",
@@ -167,29 +173,36 @@ test("edits a product and its pictures and videos", async ({ page }) => {
       ],
     },
   ]);
-  await expect(page.getByRole("row", { name: /Renamed Ring/ })).toContainText("Draft");
+  // Just saved, so it is now the first row. Loading the list again could bring back the old one.
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("row").nth(1)).toContainText(/Renamed Ring.*Draft/);
 });
 
-test("replaces a file, and cancelling changes nothing", async ({ page }) => {
-  const dialog = await openEditDialog(page, "Test Solitaire Ring");
-  const front = dialog.getByRole("group", { name: "Picture 1" });
+test("replaces a file, and going back changes nothing", async ({ page }) => {
+  const form = await openEditPage(page, "Test Solitaire Ring");
+  const front = form.getByRole("group", { name: "Picture 1" });
   await front.getByLabel("Replace").setInputFiles({
     name: "notes.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("hello"),
   });
-  await expect(dialog.getByText("notes.txt is not a picture")).toBeVisible();
+  await expect(form.getByText("notes.txt is not a picture")).toBeVisible();
   await front.getByLabel("Replace").setInputFiles({
     name: "clip.mp4",
     mimeType: "video/mp4",
     buffer: Buffer.from("video"),
   });
-  const replaced = dialog.getByRole("group", { name: "Video 1" });
+  const replaced = form.getByRole("group", { name: "Video 1" });
   await expect(replaced.locator("video")).toHaveAttribute("src", /new\.jpg$/);
   await expect(replaced.getByLabel("Description", { exact: true })).toHaveValue("Front view");
-  await dialog.getByLabel("Name", { exact: true }).fill("Changed");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toBeHidden();
+  await form.getByLabel("Name", { exact: true }).fill("Changed");
+  // Asks first, because there are changes.
+  page.once("dialog", (question) => void question.dismiss());
+  await form.getByRole("button", { name: "Back" }).click();
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Changed");
+  page.once("dialog", (question) => void question.accept());
+  await form.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL("/admin-portal/products");
   await expect(page.getByRole("row", { name: /Test Solitaire Ring/ })).toBeVisible();
 });
 
@@ -201,9 +214,29 @@ test("says so when someone else changed the product first", async ({ page }) => 
     { error: { message, code: -32009, data: { code: "CONFLICT" } } },
     409
   );
-  const dialog = await openEditDialog(page, "Test Solitaire Ring");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText(message)).toBeVisible();
+  const form = await openEditPage(page, "Test Solitaire Ring");
+  await expect(form.getByRole("button", { name: "Confirm" })).toBeDisabled(); // nothing changed
+  await form.getByLabel("Name", { exact: true }).fill("Changed");
+  await form.getByRole("button", { name: "Confirm" }).click();
+  await expect(form.getByText(message)).toBeVisible();
+});
+
+test("a product's edit page opens from its address, or says the product does not exist", async ({
+  page,
+}) => {
+  await page.goto("/admin-portal/products/product-2/edit");
+  await signIn(page, admin);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Test Cuff");
+  await page.goto("/admin-portal/products/unknown/edit");
+  await expect(page.getByText("This product does not exist.")).toBeVisible();
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL("/admin-portal/products");
+});
+
+test("the most recently updated products come first, counting their variants", async ({ page }) => {
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  await expect(page.getByRole("row").nth(1)).toContainText("Test Cuff");
 });
 
 test("adds a product with its first variant", async ({ page }) => {

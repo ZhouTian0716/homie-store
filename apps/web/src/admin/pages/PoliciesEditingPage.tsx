@@ -2,10 +2,11 @@ import { DEFAULT_LOCALE, ENABLED_LOCALES, LOCALES } from "@homie/shared";
 import { policyTypeSchema, type PolicyId } from "@homie/shared/schemas/policy";
 import { Alert, CircularProgress, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { trpc } from "../../lib/trpc";
 import { PolicyForm } from "../components/PolicyForm";
 import { policyLabels } from "../labels";
+import { useLeaveWarning } from "../useLeaveWarning";
 
 export function PoliciesEditingPage() {
   const [id, setId] = useState<PolicyId>({ type: "privacy", locale: DEFAULT_LOCALE });
@@ -15,16 +16,10 @@ export function PoliciesEditingPage() {
     trpc.admin.policies.get.queryOptions(id, { staleTime: Infinity, gcTime: 0 })
   );
 
-  // Makes the browser ask before closing or reloading the page.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  const confirmLeave = useLeaveWarning(dirty);
 
   const open = (change: Partial<PolicyId>) => {
-    if (dirty && !window.confirm("Leave without saving your changes?")) return;
+    if (!confirmLeave()) return;
     setDirty(false);
     setId({ ...id, ...change });
   };

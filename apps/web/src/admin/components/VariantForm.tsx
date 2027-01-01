@@ -11,7 +11,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { trpc } from "../../lib/trpc";
 import { emptyVariant } from "../emptyVariant";
-import { showSavedProduct } from "../showSavedProduct";
+import { showSavedProduct } from "../adminProducts";
 import { DialogForm } from "./DialogForm";
 import { MediaEditor } from "./MediaEditor";
 import { VariantFields } from "./VariantFields";

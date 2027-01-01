@@ -13,6 +13,7 @@ import {
   useMaterialReactTable,
   type MRT_ColumnDef,
   type MRT_RowData,
+  type MRT_SortingState,
   type MRT_TableOptions,
 } from "material-react-table";
 import { CreateButton } from "./components/TableButtons";
@@ -29,13 +30,12 @@ interface AdminTableOptions<T extends MRT_RowData> {
   getRowId: (row: T) => string;
   /** IDs of columns that start hidden. Admins can show them, and search still looks in them. */
   hiddenColumns?: string[];
+  /** The order of the rows until an admin sorts them differently. */
+  initialSorting?: MRT_SortingState;
   /** Content under a row when it is expanded. */
   renderDetailPanel?: MRT_TableOptions<T>["renderDetailPanel"];
   /** Buttons for each row, in the Actions column. Without this, there is no such column. */
   renderRowActions?: MRT_TableOptions<T>["renderRowActions"];
-  /** The edit dialog, which opens when a row button calls `table.setEditingRow(row)`. */
-  muiEditRowDialogProps?: Partial<DialogProps>;
-  renderEditRowDialogContent?: MRT_TableOptions<T>["renderEditRowDialogContent"];
   /** Shows a button with this text above the table. It opens the create dialog. */
   createLabel?: string;
   muiCreateRowModalProps?: Partial<DialogProps>;
@@ -73,10 +73,9 @@ export function useAdminTable<T extends MRT_RowData>({
   query,
   getRowId,
   hiddenColumns = [],
+  initialSorting = [],
   renderDetailPanel,
   renderRowActions,
-  muiEditRowDialogProps,
-  renderEditRowDialogContent,
   createLabel,
   muiCreateRowModalProps,
   renderCreateRowDialogContent,
@@ -101,9 +100,7 @@ export function useAdminTable<T extends MRT_RowData>({
     enableRowSelection: true,
     enableRowActions: Boolean(renderRowActions),
     renderRowActions,
-    // The dialogs only exist while they are needed, so they are always open.
-    muiEditRowDialogProps: { open: true, ...muiEditRowDialogProps },
-    renderEditRowDialogContent,
+    // The dialog only exists while it is needed, so it is always open.
     muiCreateRowModalProps: { open: true, ...muiCreateRowModalProps },
     renderCreateRowDialogContent,
     renderTopToolbarCustomActions: createLabel
@@ -133,6 +130,7 @@ export function useAdminTable<T extends MRT_RowData>({
     ),
     initialState: {
       density: "compact",
+      sorting: initialSorting,
       pagination: { pageIndex: 0, pageSize: 25 },
       showGlobalFilter: true,
       columnVisibility: Object.fromEntries(

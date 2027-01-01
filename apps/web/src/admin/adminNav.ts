@@ -11,6 +11,7 @@ import {
 } from "@mui/icons-material";
 
 export const adminRoot = "/admin-portal";
+export const productsPath = `${adminRoot}/products`;
 
 type AdminNavPage = {
   label: string;
@@ -33,7 +34,7 @@ type AdminNavItem = AdminNavLink | AdminNavGroup;
 /** Sidebar items, in order. A new page also needs a route in AdminPortal.tsx. */
 export const adminNav: AdminNavItem[] = [
   { label: "Home", path: adminRoot, Icon: HomeOutlined, enabled: true },
-  { label: "Products", path: `${adminRoot}/products`, Icon: DiamondOutlined, enabled: true },
+  { label: "Products", path: productsPath, Icon: DiamondOutlined, enabled: true },
   { label: "Users", path: `${adminRoot}/users`, Icon: PeopleOutlined, enabled: true },
   { label: "Customers", path: `${adminRoot}/customers`, Icon: PeopleOutlined, enabled: false },
   { label: "Content", path: `${adminRoot}/content`, Icon: ArticleOutlined, enabled: false },

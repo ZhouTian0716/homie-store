@@ -1,18 +1,18 @@
 import type { MarketId } from "@homie/shared/schemas/catalogue";
 import type { AdminProduct } from "@homie/shared/schemas/product";
-import { formatDate } from "@homie/shared/dates";
+import { formatDate, formatDateTime } from "@homie/shared/dates";
 import BrokenImageOutlined from "@mui/icons-material/BrokenImageOutlined";
 import { Avatar, Chip, Stack, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { MaterialReactTable, type MRT_ColumnDef } from "material-react-table";
 import { mediaUrl } from "../../lib/productMedia";
-import { trpc } from "../../lib/trpc";
 import { CreateProductForm } from "../components/CreateProductForm";
-import { EditProductForm } from "../components/EditProductForm";
-import { EditButton } from "../components/TableButtons";
+import { EditLink } from "../components/TableButtons";
 import { VariantTable } from "../components/VariantTable";
+import { productsPath } from "../adminNav";
 import { formatMoney } from "../formatMoney";
 import { statusLabels } from "../labels";
+import { adminProductsQuery } from "../adminProducts";
 import { useAdminTable } from "../useAdminTable";
 
 /** Prices of all variants in one market, cheapest first. */
@@ -20,6 +20,10 @@ const pricesIn = (product: AdminProduct, marketId: MarketId) =>
   product.variants
     ?.flatMap(({ prices }) => prices.find((item) => item.marketId === marketId)?.price ?? [])
     .sort((a, b) => a.amount - b.amount);
+
+/** When the product or any of its variants was last saved. ISO dates sort in order of time. */
+const lastUpdated = ({ updatedAt, variants }: AdminProduct) =>
+  [updatedAt, ...(variants?.map((variant) => variant.updatedAt) ?? [])].sort().at(-1);
 
 function priceColumn(marketId: MarketId, header: string): MRT_ColumnDef<AdminProduct> {
   return {
@@ -120,6 +124,16 @@ const columns: MRT_ColumnDef<AdminProduct>[] = [
     enableColumnFilter: false,
     Cell: ({ row }) => formatDate(row.original.createdAt),
   },
+  {
+    id: "updatedAt",
+    accessorFn: lastUpdated,
+    header: "Updated",
+    size: 190,
+    sortingFn: "basic",
+    enableColumnFilter: false,
+    enableGlobalFilter: false,
+    Cell: ({ row }) => formatDateTime(lastUpdated(row.original)),
+  },
   // Hidden, but lets the search box find a product by any of its SKUs.
   {
     id: "skus",
@@ -133,16 +147,13 @@ export function ProductsPage() {
   const table = useAdminTable({
     name: "products",
     columns,
-    query: useQuery(trpc.admin.products.list.queryOptions()),
+    query: useQuery(adminProductsQuery),
     getRowId: ({ productId }) => productId,
     hiddenColumns: ["skus", "nameZh", "collection"],
+    initialSorting: [{ id: "updatedAt", desc: true }],
     renderDetailPanel: ({ row }) => <VariantTable product={row.original} />,
-    renderRowActions: ({ row, table }) => (
-      <EditButton label={`Edit ${row.original.name}`} onClick={() => table.setEditingRow(row)} />
-    ),
-    muiEditRowDialogProps: { maxWidth: "sm", "aria-label": "Edit product" },
-    renderEditRowDialogContent: ({ row, table }) => (
-      <EditProductForm product={row.original} onClose={() => table.setEditingRow(null)} />
+    renderRowActions: ({ row: { original } }) => (
+      <EditLink label={`Edit ${original.name}`} to={`${productsPath}/${original.productId}/edit`} />
     ),
     createLabel: "New product",
     muiCreateRowModalProps: { maxWidth: "sm", "aria-label": "New product" },

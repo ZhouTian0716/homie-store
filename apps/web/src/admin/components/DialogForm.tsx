@@ -1,5 +1,4 @@
 import type { AppRouter } from "@homie/api/trpc";
-import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -7,6 +6,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import type { TRPCClientErrorLike } from "@trpc/client";
 import type { FormEventHandler, ReactNode } from "react";
+import { SaveError } from "./SaveError";
 
 interface DialogFormProps {
   title: string;
@@ -35,14 +35,7 @@ export function DialogForm({
       <DialogContent>
         <Stack spacing={3} sx={{ pt: 1 }}>
           {children}
-          {error && (
-            <Alert severity="error">
-              {/* The API words these for the admin, such as "Another variant already uses this SKU." */}
-              {error.data?.code === "CONFLICT"
-                ? error.message
-                : "Could not save. Please try again."}
-            </Alert>
-          )}
+          <SaveError error={error} />
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
