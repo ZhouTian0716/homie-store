@@ -6,10 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Topic rules live in `.claude/rules/`. Files with `paths` frontmatter load only when working on matching files.
 
-| File             | Applies to | Topic                                    |
-| ---------------- | ---------- | ---------------------------------------- |
-| `formatting.md`  | always     | Prettier rules (`.prettierrc.json`)      |
-| `validations.md` | `/`        | Zod conventions, frontend/backend schema |
+| File             | Applies to               | Topic                                    |
+| ---------------- | ------------------------ | ---------------------------------------- |
+| `code-format.md` | always                   | Prettier rules (`.prettierrc.json`)      |
+| `frontend.md`    | `apps/web/**/*.{ts,tsx}` | MUI imports, custom icons, global state  |
+| `validation.md`  | always                   | Zod conventions, frontend/backend schema |
 
 ## General
 

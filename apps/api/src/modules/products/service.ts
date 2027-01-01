@@ -1,12 +1,18 @@
 import type { Locale } from "@homie/shared";
-import type { ProductList, ProductListInput } from "@homie/shared/schemas/product";
+import type {
+  ProductDetail,
+  ProductList,
+  ProductListInput,
+  ShopperMedia,
+} from "@homie/shared/schemas/product";
+import type { RichText } from "@homie/shared/schemas/rich-text";
 import { TRPCError } from "@trpc/server";
-import type { Attribute, Market, Product, Store, Variant } from "../../db/entities.js";
+import type { Attribute, Category, Market, Product, Store, Variant } from "../../db/entities.js";
 import { cached } from "../../lib/cache.js";
 import { localise } from "../../lib/locale.js";
 import { attributesOf, withSubcategories } from "../categories/service.js";
 import { resolvePrice, type ResolvedPrice } from "./pricing.js";
-import { loadCatalogue } from "./repository.js";
+import { listPublishedContent, loadCatalogue } from "./repository.js";
 
 interface StoreContext {
   store: Store;
@@ -21,15 +27,18 @@ interface Candidate {
   variant: Variant;
 }
 
+const getCatalogue = (storeId: string) =>
+  cached(`catalogue:${storeId}`, () => loadCatalogue(storeId));
+
+const isOnSale = ({ status, markets }: Product, { marketId }: Market) =>
+  status === "published" && markets.includes(marketId);
+
 /** Filters, sorts and counts in memory: the catalogue is a few hundred products (Tech Stack D14). */
 export async function listProducts(
   { store, market, locale }: StoreContext,
   { category: categorySlug, filters, minPrice, maxPrice, sort, cursor, limit }: ProductListInput
 ): Promise<ProductList> {
-  const { storeId } = store;
-  const { categories, products } = await cached(`catalogue:${storeId}`, () =>
-    loadCatalogue(storeId)
-  );
+  const { categories, products } = await getCatalogue(store.storeId);
   const top = categories.find(({ slug }) => slug === categorySlug);
   if (categorySlug !== undefined && !top) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Unknown category" });
@@ -38,10 +47,7 @@ export async function listProducts(
   const includedIds = new Set(included.map(({ categoryId }) => categoryId));
 
   const onSale = products
-    .filter(
-      ({ status, markets, categoryId }) =>
-        status === "published" && markets.includes(market.marketId) && includedIds.has(categoryId)
-    )
+    .filter((product) => isOnSale(product, market) && includedIds.has(product.categoryId))
     .map((product) => ({
       product,
       candidates: product.variants.map((variant) => ({
@@ -95,39 +101,108 @@ export async function listProducts(
     total: found.length,
     nextCursor: end < found.length ? end : null,
     facets: facets.filter(({ options }) => options.length > 0),
-    items: found.slice(cursor, end).map(({ product, matching, price }) => {
-      const category = categories.find(({ categoryId }) => categoryId === product.categoryId);
-      return {
-        productId: product.productId,
-        slug: product.slug,
-        name: localise(product.name, locale),
-        category: {
-          slug: category?.slug ?? "",
-          name: category ? localise(category.name, locale) : "",
-        },
-        image: pickImage(product.media, locale),
-        attributes: describe(
-          attributesOf(categories, product.categoryId),
-          product.attributes,
-          locale
-        ),
-        price,
-        variantCount: product.variants.length,
-        readyStock: matching.some(({ variant }) => (variant.stock ?? 0) > 0),
-        minOrderQty: product.trade.minOrderQty,
-        leadTimeDays: product.trade.leadTimeDays,
-        createdAt: product.createdAt,
-      };
-    }),
+    items: found.slice(cursor, end).map(({ product, matching, price }) => ({
+      productId: product.productId,
+      slug: product.slug,
+      name: localise(product.name, locale),
+      category: describeCategory(categories, product, locale),
+      image: pickImage(product.media, locale),
+      attributes: describe(
+        attributesOf(categories, product.categoryId),
+        product.attributes,
+        locale
+      ),
+      price,
+      variantCount: product.variants.length,
+      readyStock: matching.some(({ variant }) => (variant.stock ?? 0) > 0),
+      minOrderQty: product.trade.minOrderQty,
+      leadTimeDays: product.trade.leadTimeDays,
+      createdAt: product.createdAt,
+    })),
   };
 }
 
-function pickImage(media: Product["media"] = [], locale: Locale) {
-  const images = media.filter(({ type }) => type === "image");
+/** Everything for the product page. Stock and prices can be as old as the cached catalogue. */
+export async function getProductBySlug(
+  { store, market, locale }: StoreContext,
+  slug: string
+): Promise<ProductDetail> {
+  const { categories, products } = await getCatalogue(store.storeId);
+  const product = products.find((item) => item.slug === slug && isOnSale(item, market));
+  // Without variants there is nothing to buy, so the list leaves it out too.
+  if (!product || product.variants.length === 0) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Unknown product" });
+  }
+  const { productId, variants, trade } = product;
+  const attributes = attributesOf(categories, product.categoryId);
+
+  return {
+    productId,
+    slug,
+    name: localise(product.name, locale),
+    description: localise(product.description, locale),
+    category: describeCategory(categories, product, locale),
+    attributes: describe(attributes, product.attributes, locale),
+    media: localiseMedia(product.media, locale),
+    options: listChoices(attributes, variants, locale),
+    variants: variants.map((variant) => ({
+      variantId: variant.variantId,
+      sku: variant.sku,
+      options: variant.options,
+      price: resolvePrice(variant, market)?.price ?? null,
+      fulfilment: variant.fulfilment,
+      stock: variant.fulfilment === "stock" ? (variant.stock ?? 0) : null,
+      weightGrams: variant.weightGrams ?? null,
+      media: localiseMedia(variant.media, locale),
+    })),
+    minOrderQty: trade.minOrderQty,
+    customOptions: trade.customOptions,
+    leadTimeDays: trade.leadTimeDays,
+    content: await findContent(productId, locale),
+  };
+}
+
+/** The published text in the shopper's language, else in English. */
+async function findContent(productId: string, locale: Locale): Promise<RichText | null> {
+  const published = await listPublishedContent(productId);
+  // An editor that was emptied still saves an empty paragraph.
+  const filled = published.filter(({ content }) => /"type":"(text|image)"/.test(content));
+  const found =
+    filled.find(({ language }) => language === locale) ??
+    filled.find(({ language }) => language === "en");
+  return found ? (JSON.parse(found.content) as RichText) : null;
+}
+
+/** The choices between the variants, in the category's order. */
+function listChoices(attributes: Attribute[], variants: Variant[], locale: Locale) {
+  return attributes.flatMap((attribute) => {
+    if (attribute.type !== "option") return [];
+    const { id, label, options } = attribute;
+    const choices = options
+      .filter(({ value }) => variants.some((variant) => variant.options[id] === value))
+      .map((option) => ({ value: option.value, label: localise(option.label, locale) }));
+    return choices.length > 0 ? { id, label: localise(label, locale), choices } : [];
+  });
+}
+
+function describeCategory(categories: Category[], { categoryId }: Product, locale: Locale) {
+  const category = categories.find((item) => item.categoryId === categoryId);
+  return {
+    slug: category?.slug ?? "",
+    name: category ? localise(category.name, locale) : "",
+  };
+}
+
+const localiseMedia = (media: Product["media"] = [], locale: Locale): ShopperMedia[] =>
+  media.map(({ description, ...item }) => ({
+    ...item,
+    description: description ? localise(description, locale) : null,
+  }));
+
+function pickImage(media: Product["media"], locale: Locale) {
+  const images = localiseMedia(media, locale).filter(({ type }) => type === "image");
   const image = images.find(({ isCover }) => isCover) ?? images[0];
-  if (!image) return null;
-  const { path, description } = image;
-  return { path, description: description ? localise(description, locale) : null };
+  return image ? { path: image.path, description: image.description } : null;
 }
 
 function cheapest(candidates: Candidate[]) {

@@ -7,6 +7,7 @@ import {
 } from "@homie/shared/schemas/catalogue";
 import { policyTypeSchema } from "@homie/shared/schemas/policy";
 import {
+  customOptionSchema,
   fulfilmentSchema,
   mediaListSchema,
   productStatusSchema,
@@ -127,7 +128,7 @@ export const productSchema = z.object({
   trade: z.object({
     minOrderQty: z.number().int().positive(),
     leadTimeDays: z.number().int().positive(),
-    customOptions: z.enum(["logo", "packaging", "metalColour", "engraving"]).array(),
+    customOptions: customOptionSchema.array(),
   }),
   /** Shared by all variants. */
   media: mediaListSchema.optional(),

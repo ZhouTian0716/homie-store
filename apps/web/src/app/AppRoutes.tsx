@@ -15,6 +15,10 @@ const StoreFrontPage = lazy(() =>
   import("../pages/StoreFrontPage").then((page) => ({ default: page.StoreFrontPage }))
 );
 
+const ProductPage = lazy(() =>
+  import("../pages/ProductPage").then((page) => ({ default: page.ProductPage }))
+);
+
 const AccountPage = lazy(() =>
   import("../account/AccountPage").then((page) => ({ default: page.AccountPage }))
 );
@@ -48,6 +52,14 @@ export function AppRoutes() {
           element={
             <Suspense fallback={null}>
               <StoreFrontPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="storefront/:slug"
+          element={
+            <Suspense fallback={null}>
+              <ProductPage />
             </Suspense>
           }
         />

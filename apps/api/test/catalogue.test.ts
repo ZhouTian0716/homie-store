@@ -2,6 +2,7 @@ import type { CategoryNode } from "@homie/shared/schemas/catalogue";
 import type {
   AdminProduct,
   Media,
+  ProductDetail,
   ProductList,
   ProductListInput,
 } from "@homie/shared/schemas/product";
@@ -194,6 +195,98 @@ test.describe("product list", () => {
     const count = reads.length;
     await list();
     expect(reads).toHaveLength(count);
+  });
+});
+
+test.describe("product page", () => {
+  const slug = "vesper-oval-diamond-ring";
+  const open = (headers = {}, input = { slug }) =>
+    call<ProductDetail>("products.bySlug", input, headers);
+  const idOf = (productSlug: string) =>
+    products.find((product) => product.slug === productSlug)!.productId;
+  /** A published text, as the edit page saves it. */
+  const published = (language: "en" | "zh-CN", text?: string): Entity => ({
+    entityType: "PublishedProductContent",
+    storeId: "jewellery",
+    productId: idOf(slug),
+    language,
+    content: JSON.stringify({
+      type: "doc",
+      content: [{ type: "paragraph", ...(text && { content: [{ type: "text", text }] }) }],
+    }),
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+  });
+
+  test("has every variant, and only the choices that exist", async () => {
+    const { data } = await open();
+    expect(data.options.map(({ label, choices }) => [label, choices.length])).toEqual([
+      ["Metal", 2],
+      ["Ring size", 4],
+    ]);
+    expect(data.variants).toHaveLength(8);
+    for (const { options } of data.variants) {
+      for (const { id, choices } of data.options) {
+        expect(choices.map(({ value }) => value)).toContain(options[id]);
+      }
+    }
+  });
+
+  test("is in the language and currency of the market", async () => {
+    const english = (await open()).data;
+    const chinese = (await open(china)).data;
+    expect(english.variants[0]?.price?.currency).toBe("AUD");
+    expect(chinese.variants[0]?.price?.currency).toBe("CNY");
+    expect(chinese.name).not.toBe(english.name);
+    expect(chinese.options[0]?.label).toBe("金属");
+  });
+
+  test("counts ready stock only, and can have no price", async () => {
+    fakeTable(
+      change(slug, ({ entityType }) =>
+        entityType === "Variant" ? { fulfilment: "stock", stock: 3, basePrice: undefined } : {}
+      )
+    );
+    expect((await open()).data.variants[0]).toMatchObject({ stock: 3, price: null });
+    restoreTable();
+    fakeTable(change(slug, () => ({ fulfilment: "madeToOrder", stock: undefined })));
+    expect((await open()).data.variants[0]).toMatchObject({ stock: null });
+  });
+
+  test("does not exist for drafts, other markets and unknown addresses", async () => {
+    expect((await open({}, { slug: "unknown" })).statusCode).toBe(404);
+    fakeTable(change(slug, () => ({ markets: ["CN"] })));
+    expect((await open()).statusCode).toBe(404);
+    expect((await open(china)).statusCode).toBe(200);
+    restoreTable();
+    fakeTable(change(slug, () => ({ status: "draft" })));
+    expect((await open(china)).statusCode).toBe(404);
+  });
+
+  test("has the published text, in English if there is no translation", async () => {
+    expect((await open()).data.content).toBeNull();
+    fakeTable([...seed, published("en", "By hand")]);
+    expect(JSON.stringify((await open(china)).data.content)).toContain("By hand");
+    fakeTable([...seed, published("en", "By hand"), published("zh-CN")]);
+    expect(JSON.stringify((await open(china)).data.content)).toContain("By hand");
+    fakeTable([...seed, published("en", "By hand"), published("zh-CN", "手工")]);
+    expect(JSON.stringify((await open(china)).data.content)).toContain("手工");
+    expect(JSON.stringify((await open()).data.content)).toContain("By hand");
+  });
+
+  test("never sends the supplier, tags or an unpublished text", async () => {
+    const draft = {
+      ...published("en", "Secret draft"),
+      entityType: "ProductContentDraft",
+      publishedAt: null,
+    } as Entity;
+    const records = change(slug, ({ entityType }) =>
+      entityType === "Product" ? { supplierId, tags: ["A"] } : {}
+    );
+    fakeTable([...records, draft]);
+    const { body, statusCode } = await open();
+    expect(statusCode).toBe(200);
+    expect(body).not.toMatch(/supplier|tags|Secret draft/i);
   });
 });
 

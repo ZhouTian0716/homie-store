@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { CategoryNode } from "../../packages/shared/src/schemas/catalogue.js";
 import {
   defaultPageSize,
+  type ProductDetail,
   type ProductList,
   type ProductListInput,
 } from "../../packages/shared/src/schemas/product.js";
@@ -48,6 +49,74 @@ const chineseItems = items.map((item): ProductList["items"][number] => ({
   },
 }));
 
+const variant = (
+  metal: string,
+  ringSize: string,
+  changes: Partial<ProductDetail["variants"][number]>
+): ProductDetail["variants"][number] => ({
+  variantId: `${metal}-${ringSize}`,
+  sku: `RING-${metal}-${ringSize}`.toUpperCase(),
+  options: { metal, ringSize },
+  price: { amount: 1999, currency: "AUD" },
+  fulfilment: "stock",
+  stock: 3,
+  weightGrams: 2.5,
+  media: [],
+  ...changes,
+});
+
+/** Platinum only comes in size 7. */
+const productDetail: ProductDetail = {
+  productId: "product-1",
+  slug: "ring-1",
+  name: "Ring 1",
+  description: "A simple ring",
+  category: { slug: "rings", name: "Rings" },
+  attributes: [{ id: "style", label: "Style", value: "Band" }],
+  media: [
+    { type: "image", path: "side/front.jpg", description: "Side view", isCover: false },
+    { type: "image", path: "front.jpg", description: "Front view", isCover: true },
+    { type: "video", path: "worn.mp4", description: "Worn", isCover: false },
+  ],
+  options: [
+    {
+      id: "metal",
+      label: "Metal",
+      choices: [
+        { value: "gold", label: "Gold" },
+        { value: "platinum", label: "Platinum" },
+      ],
+    },
+    {
+      id: "ringSize",
+      label: "Ring size",
+      choices: [
+        { value: "6", label: "US 6" },
+        { value: "7", label: "US 7" },
+      ],
+    },
+  ],
+  variants: [
+    variant("gold", "6", { stock: 0 }),
+    variant("gold", "7", {}),
+    variant("platinum", "7", {
+      price: null,
+      fulfilment: "madeToOrder",
+      stock: null,
+      media: [
+        { type: "image", path: "platinum/front.jpg", description: "In platinum", isCover: true },
+      ],
+    }),
+  ],
+  minOrderQty: 30,
+  customOptions: ["logo", "engraving"],
+  leadTimeDays: 25,
+  content: {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Made by hand in Panyu" }] }],
+  },
+};
+
 /** Stands in for the public API. Returns what the page asked for, with the language and market. */
 async function fakeCatalogue(page: Page) {
   const requests: { input: ProductListInput; language?: string; market?: string }[] = [];
@@ -72,6 +141,12 @@ async function fakeCatalogue(page: Page) {
     const names = url.pathname.split("/").at(-1)?.split(",") ?? [];
     const json = names.map((name, index) => {
       if (name === "categories.tree") return { result: { data: categories } };
+      if (name === "products.bySlug") {
+        const { slug } = inputs[index] as { slug: string };
+        if (slug === productDetail.slug) return { result: { data: productDetail } };
+        const data = { code: "NOT_FOUND", httpStatus: 404 };
+        return { error: { message: "Unknown product", code: -32004, data } };
+      }
       const input = inputs[index] as ProductListInput;
       const { "accept-language": language, "x-market": market } = route.request().headers();
       requests.push({ input, language, market });
@@ -164,4 +239,126 @@ test("filters open from a button on a phone", async ({ page }) => {
   await page.getByRole("checkbox", { name: "Gold (2)" }).click();
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("article")).toHaveCount(2);
+});
+
+test.describe("product page", () => {
+  test("opens from its card, and shows one picture at a time from the cover", async ({ page }) => {
+    await fakeCatalogue(page);
+    await page.goto("/en-au/storefront");
+    await page.getByRole("link", { name: "Ring 1", exact: true }).click();
+    await expect(page).toHaveURL("/en-au/storefront/ring-1");
+    await expect(page.getByRole("heading", { level: 1, name: "Ring 1" })).toBeVisible();
+
+    const gallery = page.getByRole("region", { name: "Pictures and videos" });
+    await expect(gallery.getByRole("img", { name: "Front view" })).toBeVisible();
+    await expect(gallery.getByText("2 / 3")).toBeVisible();
+    await gallery.getByRole("button", { name: "Next picture" }).click();
+    await expect(gallery.getByLabel("Worn")).toBeVisible();
+    await gallery.getByRole("button", { name: "Next picture" }).click();
+    await expect(gallery.getByRole("img", { name: "Side view" })).toBeVisible();
+    await gallery.getByRole("button", { name: "Previous picture" }).click();
+    await expect(gallery.getByText("3 / 3")).toBeVisible();
+    await gallery.getByRole("button", { name: "Show picture 2" }).click();
+    await expect(gallery.getByRole("img", { name: "Front view" })).toBeVisible();
+
+    await expect(page.getByText("Made by hand in Panyu")).toBeVisible();
+    await page.getByRole("link", { name: "Rings", exact: true }).click();
+    await expect(page).toHaveURL("/en-au/storefront?category=rings");
+  });
+
+  test("the price follows the variant and quantity, up to what is in stock", async ({ page }) => {
+    await fakeCatalogue(page);
+    await page.goto("/en-au/storefront/ring-1");
+    const summary = page.getByRole("region", { name: "Price summary" });
+    const quantity = page.getByRole("textbox", { name: "Quantity" });
+    const more = page.getByRole("button", { name: "One more" });
+
+    // Opens with the first variant that can be bought.
+    await expect(page.getByRole("button", { name: "US 7" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await expect(summary).toContainText("Gold · US 7");
+    await more.click();
+    await expect(summary.getByRole("status")).toHaveText("$39.98");
+    await quantity.fill("50");
+    await expect(quantity).toHaveValue("3");
+    await expect(more).toBeDisabled();
+    await expect(summary.getByRole("status")).toHaveText("$59.97");
+    await quantity.fill("");
+    await quantity.blur();
+    await expect(quantity).toHaveValue("3");
+
+    await page.getByRole("button", { name: "US 6 (Sold out)" }).click();
+    await expect(summary.getByRole("status")).toHaveText("Sold out");
+    await expect(quantity).toHaveCount(0);
+
+    // There is no platinum in size 6, so the size changes too.
+    await page.getByRole("button", { name: "Platinum", exact: true }).click();
+    await expect(summary).toContainText("Platinum · US 7");
+    await expect(summary.getByRole("status")).toHaveText("Price on request");
+    await expect(page.getByRole("img", { name: "In platinum" })).toBeVisible();
+    await quantity.fill("50");
+    await expect(quantity).toHaveValue("50");
+    await expect(summary.getByRole("button", { name: "Add to cart" })).toBeDisabled();
+
+    const table = page.getByRole("table", { name: "All options" });
+    await expect(table.getByRole("row", { name: "Gold · US 7" })).toContainText("3 in stock");
+    await expect(table.getByRole("row", { name: "Platinum" })).toContainText("about 25 days");
+  });
+
+  test("several variants can be chosen, each with its own quantity", async ({ page }) => {
+    await fakeCatalogue(page);
+    await page.goto("/en-au/storefront/ring-1");
+    const summary = page.getByRole("region", { name: "Price summary" });
+    const lines = summary.getByRole("listitem");
+    const total = summary.getByRole("status");
+    const quantity = page.getByRole("textbox", { name: "Quantity" });
+    const addAnother = page.getByRole("button", { name: "Add another option" });
+    await expect(summary).toContainText("Taxes, including any GST");
+    await expect(summary).toContainText("Not included, shown before you pay");
+
+    await quantity.fill("2");
+    await addAnother.click();
+    await expect(lines).toHaveCount(2);
+    await expect(lines.nth(0)).toContainText("$19.99 × 2");
+    await expect(lines.nth(1)).toContainText("Platinum · US 7");
+    await expect(quantity).toHaveValue("1");
+    await expect(total).toHaveText("$39.98 + price on request");
+    await expect(addAnother).toBeDisabled(); // the only one left is sold out
+
+    // Passing a chosen variant on the way to another one does not lose it.
+    await page.getByRole("button", { name: "Gold", exact: true }).click();
+    await expect(lines).toHaveCount(1);
+    await page.getByRole("button", { name: "US 6 (Sold out)" }).click();
+    await expect(lines).toHaveCount(2);
+    await expect(total).toHaveText("$39.98");
+    await page.getByRole("button", { name: "Platinum", exact: true }).click();
+    await expect(lines).toHaveCount(2);
+
+    await summary.getByRole("button", { name: "Change Gold · US 7" }).click();
+    await expect(quantity).toHaveValue("2");
+    await quantity.fill("3");
+    await expect(total).toHaveText("$59.97 + price on request");
+    await summary.getByRole("button", { name: "Remove Gold · US 7" }).click();
+    await expect(lines).toHaveCount(1);
+    await expect(total).toHaveText("Price on request");
+    await expect(page.getByRole("button", { name: "Platinum", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+  });
+
+  test("tax and delivery notes are for Australia only", async ({ page }) => {
+    await fakeCatalogue(page);
+    await page.goto("/zh-cn/storefront/ring-1");
+    await expect(page.getByRole("region", { name: "价格汇总" })).toBeVisible();
+    await expect(page.getByText("GST")).toHaveCount(0);
+  });
+
+  test("says so if there is no such product", async ({ page }) => {
+    await fakeCatalogue(page);
+    await page.goto("/en-au/storefront/unknown");
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  });
 });

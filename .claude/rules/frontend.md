@@ -38,3 +38,7 @@ import { InstagramIcon } from "../custom-icons";
 ```
 
 An icon used alone as a button or link needs a translated `aria-label` and a `Tooltip`.
+
+## Global state (Redux)
+
+Before adding or changing Redux state, read `apps/web/src/state/global-state-guide.md`. It says what belongs in Redux and how to add it. Update the guide in the same change, including its status and "Changes" table. All Redux docs go there.

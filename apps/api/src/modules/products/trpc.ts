@@ -5,6 +5,7 @@ import {
   mediaUploadInputSchema,
   mediaUploadSchema,
   productCreateInputSchema,
+  productDetailSchema,
   productListInputSchema,
   productListSchema,
   productUpdateInputSchema,
@@ -24,13 +25,17 @@ import {
   updateProduct,
   updateVariant,
 } from "./admin-service.js";
-import { listProducts } from "./service.js";
+import { getProductBySlug, listProducts } from "./service.js";
 
 export const productsRouter = router({
   list: storeProcedure
     .input(productListInputSchema)
     .output(productListSchema)
     .query(({ ctx, input }) => listProducts(ctx, input)),
+  bySlug: storeProcedure
+    .input(z.object({ slug: z.string().max(100) }))
+    .output(productDetailSchema)
+    .query(({ ctx, input }) => getProductBySlug(ctx, input.slug)),
 });
 
 export const productsAdminRouter = router({

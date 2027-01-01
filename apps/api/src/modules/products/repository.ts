@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   productContentDraftSchema,
   productSchema,
+  publishedProductContentSchema,
   variantSchema,
   type Category,
   type Product,
@@ -71,6 +72,15 @@ export async function listContentDrafts(productId: string): Promise<ProductConte
     ConsistentRead: true,
   });
   return productContentDraftSchema.array().parse(items);
+}
+
+/** What shoppers see: at most one text per language. */
+export async function listPublishedContent(productId: string): Promise<PublishedProductContent[]> {
+  const items = await queryAll({
+    KeyConditionExpression: "PK = :pk",
+    ExpressionAttributeValues: { ":pk": keys.publishedContentPartition(productId) },
+  });
+  return publishedProductContentSchema.array().parse(items);
 }
 
 /**

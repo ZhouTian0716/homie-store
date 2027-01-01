@@ -17,6 +17,9 @@ export const skuSchema = z.string().regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/);
 
 export const fulfilmentSchema = z.enum(["stock", "madeToOrder"]);
 
+/** What we can change on a wholesale order. */
+export const customOptionSchema = z.enum(["logo", "packaging", "metalColour", "engraving"]);
+
 /** A picture or video of a product or variant. */
 export const mediaSchema = z.object({
   type: z.enum(["image", "video"]),
@@ -65,6 +68,9 @@ export const productListInputSchema = z
   .prefault({});
 export type ProductListInput = z.infer<typeof productListInputSchema>;
 
+/** Readable text, such as "Metal" and "Platinum 950". */
+const attributeTextSchema = z.object({ id: z.string(), label: z.string(), value: z.string() });
+
 /** What a shopper sees in a listing. Fields that are not listed here never leave the API. */
 export const productCardSchema = z.object({
   productId: z.string(),
@@ -73,7 +79,7 @@ export const productCardSchema = z.object({
   category: z.object({ slug: z.string(), name: z.string() }),
   /** The cover, or the first picture if the cover is a video. Null without any pictures. */
   image: z.object({ path: z.string(), description: z.string().nullable() }).nullable(),
-  attributes: z.object({ id: z.string(), label: z.string(), value: z.string() }).array(),
+  attributes: attributeTextSchema.array(),
   /** Cheapest matching variant. Null means "price on request". */
   price: z
     .object({
@@ -104,6 +110,59 @@ export const productListSchema = z.object({
     .array(),
 });
 export type ProductList = z.infer<typeof productListSchema>;
+
+// ---- products.bySlug
+
+/** A picture or video with its description in the shopper's language. */
+const shopperMediaSchema = mediaSchema.extend({ description: z.string().nullable() });
+export type ShopperMedia = z.infer<typeof shopperMediaSchema>;
+
+const shopperVariantSchema = z.object({
+  variantId: z.string(),
+  sku: z.string(),
+  /** Attribute ID → value. The product's `options` have the text for both. */
+  options: z.record(z.string(), z.string()),
+  /** In the market's currency. Null means "price on request". */
+  price: moneySchema.nullable(),
+  fulfilment: fulfilmentSchema,
+  /** Null for made to order, which has no limit. */
+  stock: z.number().int().nullable(),
+  weightGrams: z.number().nullable(),
+  /** Only what is specific to this variant. Often empty. */
+  media: shopperMediaSchema.array(),
+});
+export type ShopperVariant = z.infer<typeof shopperVariantSchema>;
+
+/** The product page. Fields that are not listed here never leave the API. */
+export const productDetailSchema = z.object({
+  productId: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  category: z.object({ slug: z.string(), name: z.string() }),
+  /** The same for every variant. */
+  attributes: attributeTextSchema.array(),
+  /** Shared by all variants, in display order. */
+  media: shopperMediaSchema.array(),
+  /** What a shopper chooses between, such as ring size. Only choices that a variant has. */
+  options: z
+    .object({
+      id: z.string(),
+      label: z.string(),
+      choices: z.object({ value: z.string(), label: z.string() }).array(),
+    })
+    .array(),
+  /** At least one. */
+  variants: shopperVariantSchema.array(),
+  /** For wholesale orders only. */
+  minOrderQty: z.number().int(),
+  customOptions: customOptionSchema.array(),
+  /** How long made to order takes. */
+  leadTimeDays: z.number().int(),
+  /** The long introduction. Null if none is published. */
+  content: richTextSchema.nullable(),
+});
+export type ProductDetail = z.infer<typeof productDetailSchema>;
 
 // ---- admin.products.list
 
