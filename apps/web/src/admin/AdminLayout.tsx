@@ -8,10 +8,6 @@ import {
   Drawer,
   IconButton,
   List,
-  ListItem,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
   Toolbar,
   Tooltip,
   Typography,
@@ -19,12 +15,13 @@ import {
 import { ThemeProvider } from "@mui/material/styles";
 import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link as RouterLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useNavigate } from "react-router";
 import { ThemeModeToggle } from "../components/ThemeModeToggle";
 import { brand } from "../config/brand";
 import { logOut } from "../lib/auth";
 import { createAppTheme } from "../theme/theme";
-import { adminNav, adminRoot } from "./adminNav";
+import { adminNav } from "./adminNav";
+import { SidebarGroup, SidebarLink } from "./components/SidebarNavItems";
 import { getSidebarCollapsed, saveSidebarCollapsed } from "./sidebarPreference";
 
 const sidebarWidth = 240;
@@ -74,7 +71,7 @@ export function AdminLayout() {
             },
           }}
         >
-          <Sidebar collapsed={collapsed} />
+          <Sidebar collapsed={collapsed} onExpand={toggleCollapsed} />
         </Drawer>
         <Drawer
           open={menuOpen}
@@ -137,12 +134,13 @@ export function AdminLayout() {
 
 function Sidebar({
   collapsed = false,
+  onExpand,
   onNavigate,
 }: {
   collapsed?: boolean;
+  onExpand?: () => void;
   onNavigate?: () => void;
 }) {
-  const { pathname } = useLocation();
   return (
     <Box component="nav" aria-label="Admin">
       <Toolbar sx={{ gap: 1, alignItems: "baseline", pt: 2 }}>
@@ -156,28 +154,24 @@ function Sidebar({
         )}
       </Toolbar>
       <List>
-        {adminNav.map(({ label, path, Icon }) => {
-          const current = path === adminRoot ? pathname === path : pathname.startsWith(path);
-          return (
-            <ListItem key={path} disablePadding>
-              <Tooltip title={collapsed ? label : ""} placement="right">
-                <ListItemButton
-                  component={RouterLink}
-                  to={path}
-                  selected={current}
-                  aria-current={current ? "page" : undefined}
-                  onClick={onNavigate}
-                  sx={{ minHeight: 48, px: collapsed ? 2.75 : 2 }}
-                >
-                  <ListItemIcon sx={{ minWidth: 40 }}>
-                    <Icon fontSize="small" />
-                  </ListItemIcon>
-                  {!collapsed && <ListItemText primary={label} />}
-                </ListItemButton>
-              </Tooltip>
-            </ListItem>
-          );
-        })}
+        {adminNav.map((item) =>
+          "children" in item ? (
+            <SidebarGroup
+              key={item.label}
+              item={item}
+              collapsed={collapsed}
+              onExpandSidebar={onExpand}
+              onNavigate={onNavigate}
+            />
+          ) : (
+            <SidebarLink
+              key={item.path}
+              item={item}
+              collapsed={collapsed}
+              onNavigate={onNavigate}
+            />
+          )
+        )}
       </List>
     </Box>
   );

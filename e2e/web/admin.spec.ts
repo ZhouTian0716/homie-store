@@ -25,6 +25,28 @@ test("opens products from the sidebar and searches them", async ({ page }) => {
   await expect(page.getByText("1-1 of 1")).toBeVisible();
 });
 
+test("toggles sub pages from the sidebar, and only those navigate", async ({ page }) => {
+  await page.goto("/admin-portal");
+  await signIn(page, admin);
+  const sidebar = page.getByRole("navigation", { name: "Admin" });
+  const settings = sidebar.getByRole("button", { name: "Settings" });
+  const policies = sidebar.getByRole("link", { name: "Policies" });
+  await expect(policies).toHaveCount(0);
+
+  await settings.click();
+  await expect(policies).toBeVisible();
+  await expect(page).toHaveURL("/admin-portal");
+  await settings.click();
+  await expect(policies).toHaveCount(0);
+
+  // The icon-only sidebar expands to show them.
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await settings.click();
+  await policies.click();
+  await expect(page).toHaveURL("/admin-portal/settings/policies");
+  await expect(policies).toHaveAttribute("aria-current", "page");
+});
+
 test("shows a product's variants, and finds products by SKU", async ({ page }) => {
   await page.goto("/admin-portal/products");
   await signIn(page, admin);
