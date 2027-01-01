@@ -1,4 +1,4 @@
-import { formatLongDate } from "@homie/shared/dates";
+import { formatLongDate, LongDateFormat } from "@homie/shared/dates";
 import type { PolicyType } from "@homie/shared/schemas/policy";
 import { CloseOutlined } from "@mui/icons-material";
 import {
@@ -82,7 +82,9 @@ export function PolicyDialog({ type, onClose }: PolicyDialogProps) {
         {policy && (
           <>
             <Typography variant="body2" sx={{ color: "text.secondary", mb: 3 }}>
-              {t("policy.updated", { date: formatLongDate(policy.publishedAt, locale) })}
+              {t("policy.updated", {
+                date: formatLongDate(policy.publishedAt, locale, LongDateFormat.Seconds),
+              })}
             </Typography>
             <RichTextContent content={policy.content} />
           </>
