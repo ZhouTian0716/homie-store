@@ -11,7 +11,8 @@ import Typography from "@mui/material/Typography";
 import { useMutation } from "@tanstack/react-query";
 import type { FieldErrors } from "react-hook-form";
 import { mediaUrl } from "../../lib/productMedia";
-import { acceptedMedia, UploadError, uploadProductMedia } from "../uploadProductMedia";
+import { UploadError } from "../uploadFile";
+import { acceptedMedia, uploadProductMedia } from "../uploadProductMedia";
 
 interface MediaEditorProps {
   productId: string;

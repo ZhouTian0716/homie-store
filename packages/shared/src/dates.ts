@@ -14,3 +14,7 @@ export const formatDate = (value: ConfigType) => dayjs(value).format("D MMM YYYY
 
 /** For example "26 Dec 2026, 1:22 am". */
 export const formatDateTime = (value: ConfigType) => dayjs(value).format("D MMM YYYY, h:mm a");
+
+/** For shoppers, in their language: "1 January 2027" or "2027年1月1日". */
+export const formatLongDate = (value: ConfigType, locale: string) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(dayjs(value).toDate());

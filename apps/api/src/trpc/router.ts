@@ -2,6 +2,7 @@ import { categoriesAdminRouter, categoriesRouter } from "../modules/categories/t
 import { demoTrpcRouter } from "../modules/demo/trpc.js";
 import { marketsRouter } from "../modules/markets/trpc.js";
 import { meRouter } from "../modules/me/trpc.js";
+import { policiesAdminRouter, policiesRouter } from "../modules/policies/trpc.js";
 import { productsAdminRouter, productsRouter } from "../modules/products/trpc.js";
 import { storesRouter } from "../modules/stores/trpc.js";
 import { usersAdminRouter } from "../modules/users/trpc.js";
@@ -13,11 +14,13 @@ export const appRouter = router({
   demo: demoTrpcRouter,
   markets: marketsRouter,
   me: meRouter,
+  policies: policiesRouter,
   products: productsRouter,
   stores: storesRouter,
   /** Everything in here must use `adminProcedure`. */
   admin: router({
     categories: categoriesAdminRouter,
+    policies: policiesAdminRouter,
     products: productsAdminRouter,
     users: usersAdminRouter,
   }),

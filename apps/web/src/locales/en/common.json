@@ -97,6 +97,14 @@
     "privacy": "Privacy",
     "terms": "Terms"
   },
+  "policy": {
+    "close": "Close",
+    "loading": "Loading",
+    "loadError": "Could not load this page. Please try again.",
+    "retry": "Try again",
+    "notPublished": "This policy is not available yet.",
+    "updated": "Last updated {{date}}"
+  },
   "notFound": {
     "title": "Page not found",
     "body": "The page you are looking for does not exist.",

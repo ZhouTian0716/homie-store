@@ -3,6 +3,7 @@ import {
   DynamoDBDocumentClient,
   GetCommand,
   paginateQuery,
+  QueryCommand,
   TransactWriteCommand,
   type QueryCommandInput,
 } from "@aws-sdk/lib-dynamodb";
@@ -54,6 +55,12 @@ export async function putItems(puts: Put[]): Promise<boolean> {
     if (refused) return false;
     throw error;
   }
+}
+
+/** Only the first result, in the order of the sort key. */
+export async function queryFirst(query: Omit<QueryCommandInput, "TableName">): Promise<unknown> {
+  const { Items } = await db.send(new QueryCommand({ TableName: tableName(), ...query, Limit: 1 }));
+  return Items?.[0];
 }
 
 /** All results, however many pages DynamoDB splits them into. */

@@ -2,12 +2,15 @@ import type { Entity } from "../src/db/entities.js";
 import {
   categorySchema,
   marketSchema,
+  policyDraftSchema,
+  policyVersionSchema,
   productSchema,
   storeSchema,
   variantSchema,
 } from "../src/db/entities.js";
 import { attributesOf, findInvalidValue } from "../src/modules/categories/service.js";
 import { categories } from "./categories.js";
+import { policies } from "./policies.js";
 import { productsWithVariants } from "./products.js";
 import { markets, stores } from "./stores.js";
 
@@ -17,12 +20,20 @@ const schemas = {
   Category: categorySchema,
   Product: productSchema,
   Variant: variantSchema,
+  PolicyDraft: policyDraftSchema,
+  PolicyVersion: policyVersionSchema,
 };
 
 /** All demo records, checked. Throws before anything is written if one is wrong. */
 export function buildSeed(): Entity[] {
   const categoryList = Object.values(categories);
-  const records: Entity[] = [...markets, ...stores, ...categoryList, ...productsWithVariants];
+  const records: Entity[] = [
+    ...markets,
+    ...stores,
+    ...categoryList,
+    ...productsWithVariants,
+    ...policies,
+  ];
 
   const productCategory = new Map<string, string>();
   const unique = new Set<string>();

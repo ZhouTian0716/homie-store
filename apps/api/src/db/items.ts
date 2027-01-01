@@ -1,4 +1,7 @@
+import type { PolicyId } from "@homie/shared/schemas/policy";
 import type { Entity } from "./entities.js";
+
+const policyPrefix = ({ type, locale }: PolicyId) => `POLICY#${type}#${locale}#`;
 
 /** Every key in the table is built here (Tech Stack §3.3). */
 export const keys = {
@@ -6,6 +9,12 @@ export const keys = {
   store: (storeId: string) => ({ PK: `STORE#${storeId}`, SK: "META" }),
   storePartition: (storeId: string) => `STORE#${storeId}`,
   categoryPrefix: "CAT#",
+  policyDraft: (storeId: string, id: PolicyId) => ({
+    PK: `STORE#${storeId}`,
+    SK: `${policyPrefix(id)}DRAFT`,
+  }),
+  /** The rest of the sort key is the date it was published. */
+  policyVersionPrefix: (id: PolicyId) => `${policyPrefix(id)}VERSION#`,
   /** A product and all its variants. */
   productPartition: (productId: string) => `PRODUCT#${productId}`,
   /** GSI1: products in a category. The sort key starts with the status, then the date. */
@@ -47,6 +56,13 @@ function keysOf(entity: Entity) {
         SK: `VAR#${entity.variantId}`,
         GSI1PK: keys.storeVariants(entity.storeId),
         GSI1SK: entity.sku,
+      };
+    case "PolicyDraft":
+      return keys.policyDraft(entity.storeId, entity);
+    case "PolicyVersion":
+      return {
+        PK: keys.storePartition(entity.storeId),
+        SK: `${keys.policyVersionPrefix(entity)}${entity.publishedAt}`,
       };
   }
 }

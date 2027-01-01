@@ -54,6 +54,11 @@ export function fakeTable(records: Entity[]) {
             ? String(item[`${IndexName}SK`]).startsWith(sortKey ?? "")
             : sortKey === undefined || item[`${IndexName}SK`] === sortKey)
       );
+      if (command.input.ScanIndexForward === false) {
+        found.sort((a, b) =>
+          String(b[`${IndexName}SK`]).localeCompare(String(a[`${IndexName}SK`]))
+        );
+      }
       const end = start + 2;
       return {
         Items: found.slice(start, end),

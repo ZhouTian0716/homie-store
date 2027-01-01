@@ -9,7 +9,7 @@ import { AdminHomePage } from "./pages/AdminHomePage";
 import { AdminNotFoundPage } from "./pages/AdminNotFoundPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import { UsersPage } from "./pages/UsersPage";
-import { PoliciesPage } from "./pages/PoliciesPage";
+import { PoliciesEditingPage } from "./pages/PoliciesEditingPage";
 
 /**
  * Everything under `/admin-portal`, loaded only when someone opens it.
@@ -36,7 +36,7 @@ export function AdminPortal() {
         <Route index element={<AdminHomePage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="users" element={<UsersPage />} />
-        <Route path="settings/policies" element={<PoliciesPage />} />
+        <Route path="settings/policies" element={<PoliciesEditingPage />} />
         <Route path="*" element={<AdminNotFoundPage />} />
       </Route>
     </Routes>

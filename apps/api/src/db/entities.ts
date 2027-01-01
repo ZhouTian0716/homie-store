@@ -5,6 +5,7 @@ import {
   slugSchema,
   textSchema,
 } from "@homie/shared/schemas/catalogue";
+import { policyTypeSchema } from "@homie/shared/schemas/policy";
 import {
   fulfilmentSchema,
   mediaListSchema,
@@ -159,4 +160,35 @@ export const variantSchema = z
   });
 export type Variant = z.infer<typeof variantSchema>;
 
-export type Entity = Market | Store | Category | Product | Variant;
+const policyFields = {
+  storeId: slugSchema,
+  type: policyTypeSchema,
+  locale: localeSchema,
+  title: z.string(),
+  /**
+   * The editor's JSON (shared/schemas/rich-text), as text: DynamoDB allows 32 levels of nesting,
+   * which a list inside a table can reach.
+   */
+  content: z.string(),
+};
+
+/** The text of a policy that admins edit. Never send this to shoppers. */
+export const policyDraftSchema = z.object({
+  entityType: z.literal("PolicyDraft"),
+  ...policyFields,
+  /** When the latest version was published. Null if there is none. */
+  publishedAt: z.iso.datetime().nullable(),
+  ...recordFields,
+});
+export type PolicyDraft = z.infer<typeof policyDraftSchema>;
+
+/** A published policy. Never changed, so we can show what applied on any date. */
+export const policyVersionSchema = z.object({
+  entityType: z.literal("PolicyVersion"),
+  ...policyFields,
+  publishedAt: z.iso.datetime(),
+  ...recordFields,
+});
+export type PolicyVersion = z.infer<typeof policyVersionSchema>;
+
+export type Entity = Market | Store | Category | Product | Variant | PolicyDraft | PolicyVersion;

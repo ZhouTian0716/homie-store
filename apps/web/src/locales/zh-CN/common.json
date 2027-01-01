@@ -97,6 +97,14 @@
     "privacy": "隐私政策",
     "terms": "条款"
   },
+  "policy": {
+    "close": "关闭",
+    "loading": "加载中",
+    "loadError": "无法加载此页面，请重试。",
+    "retry": "重试",
+    "notPublished": "该政策暂未发布。",
+    "updated": "最近更新：{{date}}"
+  },
   "notFound": {
     "title": "页面不存在",
     "body": "您访问的页面不存在。",

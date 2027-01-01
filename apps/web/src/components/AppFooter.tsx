@@ -1,3 +1,4 @@
+import type { PolicyType } from "@homie/shared/schemas/policy";
 import {
   Box,
   Button,
@@ -9,11 +10,19 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import type { FormEvent, MouseEvent, ReactNode } from "react";
+import { lazy, Suspense, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { brand } from "../config/brand";
 import { InstagramIcon, WeChatIcon, XiaohongshuIcon } from "../custom-icons";
+
+/** Loaded on the first click, because showing formatted text needs a large library. */
+const PolicyDialog = lazy(() =>
+  import("./PolicyDialog").then((module) => ({ default: module.PolicyDialog }))
+);
+
+/** Not from the schema, which would add Zod to the first page load. */
+const policyTypes: PolicyType[] = ["privacy", "terms"];
 
 const columns = [
   { title: "footer.shop", links: ["nav.fine", "nav.fashion", "nav.custom", "nav.wholesale"] },
@@ -86,6 +95,7 @@ function NewsletterForm() {
 
 export function AppFooter() {
   const { t } = useTranslation();
+  const [openPolicy, setOpenPolicy] = useState<PolicyType>();
 
   return (
     <Box
@@ -150,11 +160,27 @@ export function AppFooter() {
             {t("footer.rights", { year: new Date().getFullYear(), brand: brand.name })}
           </Typography>
           <Stack direction="row" spacing={3}>
-            <FooterLink>{t("footer.privacy")}</FooterLink>
-            <FooterLink>{t("footer.terms")}</FooterLink>
+            {policyTypes.map((type) => (
+              <Link
+                key={type}
+                component="button"
+                aria-haspopup="dialog"
+                onClick={() => setOpenPolicy(type)}
+                underline="hover"
+                color="text.secondary"
+                variant="body2"
+              >
+                {t(`footer.${type}`)}
+              </Link>
+            ))}
           </Stack>
         </Stack>
       </Container>
+      {openPolicy && (
+        <Suspense fallback={null}>
+          <PolicyDialog type={openPolicy} onClose={() => setOpenPolicy(undefined)} />
+        </Suspense>
+      )}
     </Box>
   );
 }
