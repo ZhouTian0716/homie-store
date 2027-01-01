@@ -1,6 +1,6 @@
 # Cart design
 
-> Status: **design agreed in outline, not built.** Last updated: 1 January 2027.
+> Status: **built, all 4 steps** (§10). Checkout is next (§8). Last updated: 1 January 2027.
 > Covers retail shoppers (B2C) only. Quote requests are on hold until they are discussed with Jam.
 
 ## 1. Summary
@@ -23,6 +23,7 @@
 | C6  | Shoppers see "Only a few left" at 3 or fewer, otherwise "In stock"       | Competitors cannot simply read our stock levels                                                       |
 | C7  | A variant without a price cannot be added                                | It cannot be paid for. Mostly custom designs, which come later. "Contact us" is shown instead        |
 | C8  | At most 10 of one variant, and 30 different variants                     | Enough for retail, stops typing mistakes, and limits how much stock can be guessed. Easy to change: see §5 |
+| C9  | Admin accounts have no cart and cannot check out                         | They belong to people who run the shop, not to shoppers                                               |
 
 The minimum order quantity is for wholesale, so the cart ignores it.
 
@@ -60,6 +61,7 @@ The `sub` is Cognito's permanent user ID, so the cart survives a change of email
 - **Lines stay in the order they were added.** Adding a variant again raises its quantity.
 - **`version`** lets a later release recognise and convert an old cart.
 - **Unreadable data becomes an empty cart,** never an error page. The check is a small function, not Zod: the header loads on every page, and Zod must stay out of the first download ([validation rules](../../.claude/rules/validation.md)).
+- **Quantities above the limit are lowered when the cart is read.** Otherwise the API would refuse a cart saved before we lowered the limit.
 - **If `localStorage` is blocked,** the cart still works until the page is closed.
 - **Other open tabs follow** through the browser's `storage` event.
 
@@ -71,23 +73,25 @@ The `sub` is Cognito's permanent user ID, so the cart survives a change of email
 | Both have the same variant    | The higher quantity stays. Adding them up would double an item that someone added twice by accident |
 | Together over 30 variants     | The guest's lines are kept first, because they are the newest                                       |
 | Signing out, or session ended | The guest cart shows again, normally empty. The account's cart waits in this browser                |
+| An admin signs in             | No cart is shown. The guest cart stays as it is and shows again after signing out                   |
 | Another account signs in      | It sees only its own cart                                                                           |
 | The page is still loading     | The cart waits until we know who is signed in, so it never shows the wrong one                      |
 
 Without the first row, a guest who signs in to check out would arrive at an empty cart.
 
-**Knowing the account:** the session in `lib/auth.ts` has no account ID today, so step 2 adds one, read from the sign-in token without an extra API call. The sign-in library is not in the site's first download and should stay out of it. On the home page it loads after the page is shown, and the number on the cart icon appears then.
+**Knowing the account:** every page asks for the account ID and whether it is an admin (`lib/account.ts`), which is read from the saved sign-in, usually without a request. The sign-in library is large, so it stays out of the first download and loads after the page is shown. The number on the cart icon appears then. If the sign-in cannot be read, the guest cart is used, and it moves to the account later.
 
 ### Switching market
 
-Switching language also switches market here, so a shopper who changes to Chinese sees their China cart, which can be empty. Nothing is lost: switching back shows the first cart again. An empty cart page says so if another market's cart has items, for example "You have 2 items in your Australia cart", with a link.
+Switching language also switches market here, so a shopper who changes to Chinese sees their China cart, which can be empty. Nothing is lost: switching back shows the first cart again. An empty cart page says so if another market's cart has items, for example "Pieces in your Australia cart: 2", with a link.
 
 ## 5. Who does what
 
 | Part             | Job                                                                       |
 | ---------------- | ------------------------------------------------------------------------- |
-| Redux cart slice | The cart on show (account, market and lines), and the actions: open, add, set quantity, remove, clear |
-| `localStorage`   | Written after each change, by a listener outside the reducers             |
+| Redux cart slice | The cart on show, and the actions: open, close, add, set quantity, remove, restore, clear (`cart/cartSlice.ts`) |
+| `localStorage`   | Written after each change, by a listener outside the reducers (`cart/cartListener.ts`, `cart/cartStorage.ts`) |
+| `useCartSync`    | Opens the right cart when the account, market or another tab changes      |
 | API              | Names, pictures, prices, availability and the subtotal                    |
 | React Query      | Holds the API's answer. Never copied into Redux                           |
 
@@ -122,30 +126,32 @@ A public query that saves nothing.
 | Field                              | Notes                                                                                  |
 | ---------------------------------- | -------------------------------------------------------------------------------------- |
 | `variantId`, `quantity`            | As sent                                                                                |
-| `product`                          | Name, slug, options in words, and picture: the variant's own, else the product's. Null if it is no longer sold |
-| `unitPrice`, `lineTotal`           | In the market's currency. Null if it cannot be bought                                  |
-| `availability`                     | `inStock`, `fewLeft`, `madeToOrder` or `soldOut`                                       |
-| `leadTimeDays`                     | For made to order                                                                      |
+| `product`                          | Name, slug, options in words, `availability`, `leadTimeDays`, and picture: the variant's own, else the product's. Null if it is no longer sold |
+| `unitPrice`                        | In the market's currency. Null if there is no price                                    |
+| `lineTotal`                        | Null if there is a problem, and then it is not in the subtotal                         |
 | `problem`                          | `unavailable`, `soldOut`, `tooMany`, `noPrice` or null                                 |
 | `maxQuantity`                      | Only with `tooMany`: the most that can be bought                                       |
 
 The API does all sums, so money is worked out in one place. The same function will later price the order at checkout.
 
-### Change to `products.bySlug`
+The same variant twice is refused, because each line could pass the stock check alone but not together.
 
-It sends the exact stock today. It will send `availability` instead, so the number never leaves the API. The product page then allows up to the limit, and the cart says if that is too many.
+### Stock on the product page
+
+`products.bySlug` sends `availability` (`inStock`, `fewLeft`, `madeToOrder` or `soldOut`) instead of the exact stock, so the number never leaves the API. The product page allows up to the limit, and the cart says if that is too many.
 
 This hides stock levels from a casual look, not from someone who keeps trying quantities. They can learn at most whether we have 10.
 
 ## 6. What the shopper sees
 
-- **Product page:** "Add to cart" adds every chosen variant with its quantity. For a variant without a price, "Contact us" takes its place. Hidden if the store's `buyingOptions.cart` is off for the market.
-- **Side panel:** what was just added, the subtotal, "View cart" and "Keep shopping".
-- **Header:** a cart icon with the number of pieces. Its label says the number too, for screen readers.
+- **Product page:** "Add to cart" adds every chosen variant with its quantity. Variants without a price are left out, and a note says so. "Contact us" takes the place of the note once that page exists. Hidden if the store's `buyingOptions.cart` is off for the market.
+- **Side panel:** what was just added with everything the cart has of it, any problem (§7), the subtotal of the whole cart, "View cart" and "Keep shopping". It says so if a limit kept something out.
+- **Header:** a cart icon with the number of pieces. Its label says the number too, for screen readers. On phones it stays beside the menu button, so the number is always in view.
 - **Cart page** (`/en-au/cart`): picture, name, options, price, quantity and remove for each line, then the subtotal. Removing offers "Undo".
 - **Empty cart:** a short message and a link to the storefront.
 - **Australia:** the same tax and delivery notes as the product page. No GST amount until we are registered ([payment plan](../third-party-integrations/payment.md)).
-- **Checkout button:** guests go to sign-in and come back to the cart. Customers see "coming soon" until checkout exists.
+- **Checkout button:** guests go to sign-in and come back to the cart. Customers see that checkout is not open yet until it exists.
+- **Admins:** no cart icon and no "Add to cart". The product page and the cart page say that admin accounts cannot buy.
 
 All text is in English and Chinese.
 
@@ -170,14 +176,14 @@ Stock and prices can be up to a minute old, because the catalogue is cached. Tha
 ## 8. Handing over to checkout
 
 1. The browser sends variant IDs, quantities and the address. Never prices.
-2. The API checks the sign-in, prices everything again, creates the order and holds the stock. If the total differs from what was shown, the shopper must agree first.
+2. The API checks the sign-in and refuses admins: hiding the buttons is not protection. It prices everything again, creates the order and holds the stock. If the total differs from what was shown, the shopper must agree first.
 3. That account's cart for that market is emptied only when the order is **paid**, not when the shopper leaves for Stripe. Someone who cancels the payment still has their cart.
 
 ## 9. To confirm
 
 | Question                                                       | Suggestion                                                                                                  | Who        |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------- |
-| Where does "Contact us" lead?                                  | The footer link goes nowhere yet. Use a small page with an email address to start with. Until it exists, show only "Price on request" | Joe        |
+| Where does "Contact us" lead?                                  | A later module, not urgent. Until it exists, a note says the piece cannot be added                          | Joe, later |
 | Must everyone have an account to pay?                          | Agreed for now. Some shoppers leave when asked to sign up, so measure it once checkout is live              | Joe, later |
 
 ## 10. Order of work
@@ -186,10 +192,10 @@ Each step works by itself and can be reviewed alone.
 
 | Step | What                                                         | Done when                                                                   |
 | ---- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| 1    | `cart.preview`, and `availability` instead of exact stock    | API tests cover every problem in §7, and no response holds a stock number   |
-| 2    | Cart slice, `localStorage`, header icon                      | The cart survives a reload, follows in a second tab, and moves from guest to account at sign-in |
-| 3    | "Add to cart" and the side panel                             | Several variants can be added at once                                       |
-| 4    | Cart page                                                    | Every problem in §7 is shown, in both languages and on a phone              |
+| 1 ✅ | `cart.preview`, and `availability` instead of exact stock    | API tests cover every problem in §7, and no response holds a stock number   |
+| 2 ✅ | Cart slice, `localStorage`, header icon                      | The cart survives a reload, follows in a second tab, and moves from guest to account at sign-in |
+| 3 ✅ | "Add to cart" and the side panel                             | Several variants can be added at once                                       |
+| 4 ✅ | Cart page, and no cart for admins                            | Every problem in §7 is shown, in both languages and on a phone              |
 
 **Browser tests:** add, change, remove and undo; reload; two tabs; broken saved data; switching market and back; a guest signing in and returning to the cart; two accounts in one browser.
 

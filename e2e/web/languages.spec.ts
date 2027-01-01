@@ -49,3 +49,27 @@ test("switching language keeps the page and is remembered", async ({ page }) => 
   await page.goto("/");
   await expect(page).toHaveURL("/zh-cn");
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("one menu holds the links, settings and languages", async ({ page }) => {
+    await page.goto("/en-au/demo");
+    await expect(page.getByRole("button", { name: "Language" })).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("navigation")).toHaveCount(0);
+    const open = page.getByRole("button", { name: "Open menu" });
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await open.click();
+    await expect(menu.getByRole("link", { name: "Fashion jewellery" })).toBeVisible();
+    await menu.getByRole("button", { name: "Switch to dark mode" }).click();
+    await expect(menu.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
+    await menu.getByRole("button", { name: "简体中文" }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(page).toHaveURL("/zh-cn/demo");
+
+    await page.getByRole("button", { name: "打开菜单" }).click();
+    await page.getByRole("link", { name: "我的账户" }).click();
+    await expect(page).toHaveURL("/zh-cn/account");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+});

@@ -5,13 +5,54 @@
     "fashion": "Fashion jewellery",
     "custom": "Custom design",
     "wholesale": "Wholesale",
-    "openMenu": "Open menu"
+    "openMenu": "Open menu",
+    "menu": "Menu"
   },
   "header": {
     "language": "Language",
     "themeToLight": "Switch to light mode",
     "themeToDark": "Switch to dark mode",
-    "account": "My account"
+    "account": "My account",
+    "cart": "Cart",
+    "cartWithNumber": "Cart ({{number}})"
+  },
+  "cart": {
+    "title": "Your cart",
+    "empty": "Your cart is empty.",
+    "browse": "Browse all pieces",
+    "added": "Added to your cart",
+    "subtotal": "Subtotal",
+    "view": "View cart",
+    "keepShopping": "Keep shopping",
+    "changeTo": "Change to {{max}}",
+    "loadError": "Could not load the prices. Your cart is still saved.",
+    "limits": {
+      "maxQuantity": "Not everything was added: you can buy up to {{max}} of one piece.",
+      "maxLines": "Not everything was added: the cart is full, with {{max}} different pieces."
+    },
+    "problems": {
+      "unavailable": "No longer available",
+      "soldOut": "Sold out",
+      "tooMany": "You can buy up to {{max}}",
+      "noPrice": "Price on request: not sold online yet"
+    },
+    "total": "Cart total",
+    "quantityOf": "Quantity of {{name}}",
+    "remove": "Remove",
+    "removeName": "Remove {{name}}",
+    "removed": "Removed from your cart",
+    "undo": "Undo",
+    "checkout": "Checkout",
+    "signIn": "Sign in to check out",
+    "checkoutSoon": "Checkout is not open yet. Your cart stays saved in this browser.",
+    "fixFirst": "Change or remove the pieces marked in red first.",
+    "notForAdmins": "You are signed in as an admin. Admin accounts cannot buy.",
+    "otherMarket": "Pieces in your {{market}} cart: {{number}}",
+    "markets": {
+      "AU": "Australia",
+      "CN": "China",
+      "US": "United States"
+    }
   },
   "hero": {
     "eyebrow": "Coming soon before 2027",
@@ -72,7 +113,8 @@
       "next": "Next picture",
       "show": "Show picture {{number}}",
       "position": "{{number}} / {{total}}",
-      "inStock": "{{stock}} in stock",
+      "inStock": "In stock",
+      "fewLeft": "Only a few left",
       "soldOut": "Sold out",
       "madeToOrder": "Made to order, takes about {{days}} days",
       "quantity": "Quantity",
@@ -81,7 +123,7 @@
       "summary": "Price summary",
       "total": "Total",
       "addToCart": "Add to cart",
-      "cartSoon": "The cart is not open yet. You can try options and quantities to see the price.",
+      "notInCart": "Pieces without a price cannot be added to the cart yet.",
       "details": "Details",
       "sku": "SKU",
       "weight": "Weight",

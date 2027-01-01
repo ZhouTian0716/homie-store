@@ -6,6 +6,7 @@
   "description": "Types and constants shared by the web app, API and infrastructure",
   "exports": {
     ".": "./src/index.ts",
+    "./cart": "./src/cart.ts",
     "./dates": "./src/dates.ts",
     "./schemas/*": "./src/schemas/*.ts"
   },

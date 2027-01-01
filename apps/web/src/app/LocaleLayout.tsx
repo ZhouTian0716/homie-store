@@ -5,11 +5,18 @@ import { ThemeProvider } from "@mui/material/styles";
 import { useLayoutEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, useLocation, useParams } from "react-router";
+import { useCartSync } from "../cart/useCartSync";
 import { AppFooter } from "../components/AppFooter";
 import { AppHeader } from "../components/AppHeader";
 import { DemoNotice } from "../components/DemoNotice";
 import { createAppTheme } from "../theme/theme";
 import { getPreferredLocale, savePreferredLocale } from "./localePreference";
+
+/** A component of its own, so a change of account does not redraw the whole page. */
+function CartSync() {
+  useCartSync();
+  return null;
+}
 
 /**
  * Everything under `/:localeSegment`. Sets the UI language, MUI's component language and
@@ -40,6 +47,7 @@ export function LocaleLayout() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline enableColorScheme />
+      <CartSync />
       <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
         <DemoNotice />
         <AppHeader />

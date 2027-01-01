@@ -71,6 +71,12 @@ export type ProductListInput = z.infer<typeof productListInputSchema>;
 /** Readable text, such as "Metal" and "Platinum 950". */
 const attributeTextSchema = z.object({ id: z.string(), label: z.string(), value: z.string() });
 
+/** A picture with its description in the shopper's language. */
+export const shopperImageSchema = z.object({
+  path: z.string(),
+  description: z.string().nullable(),
+});
+
 /** What a shopper sees in a listing. Fields that are not listed here never leave the API. */
 export const productCardSchema = z.object({
   productId: z.string(),
@@ -78,7 +84,7 @@ export const productCardSchema = z.object({
   name: z.string(),
   category: z.object({ slug: z.string(), name: z.string() }),
   /** The cover, or the first picture if the cover is a video. Null without any pictures. */
-  image: z.object({ path: z.string(), description: z.string().nullable() }).nullable(),
+  image: shopperImageSchema.nullable(),
   attributes: attributeTextSchema.array(),
   /** Cheapest matching variant. Null means "price on request". */
   price: z
@@ -117,6 +123,9 @@ export type ProductList = z.infer<typeof productListSchema>;
 const shopperMediaSchema = mediaSchema.extend({ description: z.string().nullable() });
 export type ShopperMedia = z.infer<typeof shopperMediaSchema>;
 
+/** All a shopper may know about stock. The number stays private, because competitors look too. */
+export const availabilitySchema = z.enum(["inStock", "fewLeft", "madeToOrder", "soldOut"]);
+
 const shopperVariantSchema = z.object({
   variantId: z.string(),
   sku: z.string(),
@@ -124,9 +133,7 @@ const shopperVariantSchema = z.object({
   options: z.record(z.string(), z.string()),
   /** In the market's currency. Null means "price on request". */
   price: moneySchema.nullable(),
-  fulfilment: fulfilmentSchema,
-  /** Null for made to order, which has no limit. */
-  stock: z.number().int().nullable(),
+  availability: availabilitySchema,
   weightGrams: z.number().nullable(),
   /** Only what is specific to this variant. Often empty. */
   media: shopperMediaSchema.array(),

@@ -1,10 +1,9 @@
+import { cartLimits } from "@homie/shared/cart";
 import type { ProductDetail, ShopperVariant } from "@homie/shared/schemas/product";
 
-/** Made to order has no stock limit. This only stops typing mistakes. */
-const maxMadeToOrder = 999;
-
-/** How many a shopper can choose. 0 means sold out. */
-export const maxQuantity = ({ stock }: ShopperVariant) => stock ?? maxMadeToOrder;
+/** How many a shopper can choose. 0 means sold out. The cart says if there are not that many left. */
+export const maxQuantity = ({ availability }: ShopperVariant) =>
+  availability === "soldOut" ? 0 : cartLimits.maxQuantity;
 
 /** What is chosen when the page opens: the first variant that can be bought. */
 export const pickDefaultVariant = (variants: ShopperVariant[]) =>

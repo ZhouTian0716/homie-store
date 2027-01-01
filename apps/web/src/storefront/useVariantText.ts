@@ -28,10 +28,7 @@ export function useVariantText(leadTimeDays: number) {
         ? t("storefront.product.plusOnRequest", { price })
         : price;
     },
-    availability: ({ stock }: ShopperVariant) => {
-      if (stock === null) return t("storefront.product.madeToOrder", { days: leadTimeDays });
-      if (stock === 0) return t("storefront.product.soldOut");
-      return t("storefront.product.inStock", { stock });
-    },
+    availability: ({ availability }: ShopperVariant) =>
+      t(`storefront.product.${availability}`, { days: leadTimeDays }),
   };
 }

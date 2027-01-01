@@ -1,3 +1,4 @@
+import { fewLeftAt } from "@homie/shared/cart";
 import type { CategoryNode } from "@homie/shared/schemas/catalogue";
 import type {
   AdminProduct,
@@ -241,16 +242,23 @@ test.describe("product page", () => {
     expect(chinese.options[0]?.label).toBe("金属");
   });
 
-  test("counts ready stock only, and can have no price", async () => {
-    fakeTable(
-      change(slug, ({ entityType }) =>
-        entityType === "Variant" ? { fulfilment: "stock", stock: 3, basePrice: undefined } : {}
-      )
-    );
-    expect((await open()).data.variants[0]).toMatchObject({ stock: 3, price: null });
-    restoreTable();
-    fakeTable(change(slug, () => ({ fulfilment: "madeToOrder", stock: undefined })));
-    expect((await open()).data.variants[0]).toMatchObject({ stock: null });
+  test("says whether a variant is in stock, but never how many there are", async () => {
+    const openWith = async (edit: Partial<Variant>) => {
+      restoreTable();
+      fakeTable(change(slug, ({ entityType }) => (entityType === "Variant" ? edit : {})));
+      const { data, body } = await open();
+      expect(body).not.toMatch(/"stock"/);
+      return data.variants[0]?.availability;
+    };
+    expect(await openWith({ fulfilment: "stock", stock: 0 })).toBe("soldOut");
+    expect(await openWith({ fulfilment: "stock", stock: fewLeftAt })).toBe("fewLeft");
+    expect(await openWith({ fulfilment: "stock", stock: fewLeftAt + 1 })).toBe("inStock");
+    expect(await openWith({ fulfilment: "madeToOrder", stock: undefined })).toBe("madeToOrder");
+  });
+
+  test("can have no price", async () => {
+    fakeTable(change(slug, () => ({ basePrice: undefined })));
+    expect((await open()).data.variants[0]).toMatchObject({ price: null });
   });
 
   test("does not exist for drafts, other markets and unknown addresses", async () => {

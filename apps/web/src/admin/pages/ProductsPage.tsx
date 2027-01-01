@@ -1,6 +1,6 @@
 import type { MarketId } from "@homie/shared/schemas/catalogue";
 import type { AdminProduct } from "@homie/shared/schemas/product";
-import { formatDate, formatDateTime } from "@homie/shared/dates";
+import { formatDateTime } from "@homie/shared/dates";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import { Chip, Stack, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
@@ -56,6 +56,7 @@ const columns: MRT_ColumnDef<AdminProduct>[] = [
     size: 50,
     // An icon instead of the long ID. Clicking it copies the ID.
     enableClickToCopy: true,
+    muiCopyButtonProps: ({ row }) => ({ "aria-label": `Copy ID of ${row.original.name}` }),
     muiTableHeadCellProps: { align: "center" },
     muiTableBodyCellProps: { align: "center" },
     Cell: () => <InfoOutlined sx={{ fontSize: 16 }} />,

@@ -1,3 +1,4 @@
+import { cartRouter } from "../modules/cart/trpc.js";
 import { categoriesAdminRouter, categoriesRouter } from "../modules/categories/trpc.js";
 import { demoTrpcRouter } from "../modules/demo/trpc.js";
 import { marketsRouter } from "../modules/markets/trpc.js";
@@ -10,6 +11,7 @@ import { router } from "./init.js";
 
 /** All tRPC procedures. Add one line per module. */
 export const appRouter = router({
+  cart: cartRouter,
   categories: categoriesRouter,
   demo: demoTrpcRouter,
   markets: marketsRouter,

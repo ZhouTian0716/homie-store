@@ -31,6 +31,16 @@ export function useProduct(slug: string) {
 export const isNotFound = (error: unknown) =>
   isTRPCClientError<AppRouter>(error) && error.data?.code === "NOT_FOUND";
 
+/** The store's name and what shoppers can do in this market, such as use the cart. */
+export function useStoreInfo() {
+  const locale = useLocale();
+  return useQuery({
+    queryKey: [...trpc.stores.get.queryKey(), locale],
+    queryFn: ({ signal }) =>
+      trpcClient.stores.get.query(undefined, { signal, context: { locale } }),
+  });
+}
+
 export function useCategories() {
   const locale = useLocale();
   return useQuery({

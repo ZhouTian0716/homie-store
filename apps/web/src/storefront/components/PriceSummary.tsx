@@ -1,13 +1,12 @@
-import { LOCALES } from "@homie/shared";
 import type { ProductDetail } from "@homie/shared/schemas/product";
 import { DeleteOutlined, EditOutlined } from "@mui/icons-material";
-import { Box, Button, Divider, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Divider, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import { useLocale } from "../../app/useLocale";
 import type { SelectedLine } from "../useSelection";
 import { useVariantText } from "../useVariantText";
 import { describeVariant } from "../variants";
-import { FactList } from "./FactList";
+import { AddToCart } from "./AddToCart";
+import { TaxAndDelivery } from "./TaxAndDelivery";
 
 interface PriceSummaryProps {
   product: ProductDetail;
@@ -21,7 +20,6 @@ interface PriceSummaryProps {
 /** What the shopper chose and what it costs, before adding it to the cart. */
 export function PriceSummary({ product, lines, currentId, onEdit, onRemove }: PriceSummaryProps) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const text = useVariantText(product.leadTimeDays);
   const hasSeveral = lines.length > 1;
 
@@ -110,25 +108,8 @@ export function PriceSummary({ product, lines, currentId, onEdit, onRemove }: Pr
           {text.total(lines)}
         </Typography>
       </Stack>
-      {LOCALES[locale].market === "AU" && (
-        // No GST amount: we can only charge it once registered (payment.md). Delivery has no price yet.
-        <FactList
-          facts={[
-            { label: t("storefront.product.tax"), value: t("storefront.product.taxIncluded") },
-            {
-              label: t("storefront.product.delivery"),
-              value: t("storefront.product.deliveryNotIncluded"),
-            },
-          ]}
-        />
-      )}
-      {/* Turn this on once there is a cart, for lines with a quantity above 0. */}
-      <Button fullWidth variant="contained" size="large" disabled sx={{ mt: 2 }}>
-        {t("storefront.product.addToCart")}
-      </Button>
-      <Typography variant="caption" component="p" sx={{ color: "text.secondary", mt: 1 }}>
-        {t("storefront.product.cartSoon")}
-      </Typography>
+      <TaxAndDelivery />
+      <AddToCart lines={lines} />
     </Paper>
   );
 }

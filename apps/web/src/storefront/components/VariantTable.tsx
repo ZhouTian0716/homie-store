@@ -12,7 +12,7 @@ interface VariantTableProps {
   selectedIds: string[];
 }
 
-/** Every variant with its price and stock, to compare them at a glance. */
+/** Every variant with its price and availability, to compare them at a glance. */
 export function VariantTable({ product, selectedIds }: VariantTableProps) {
   const { t } = useTranslation();
   const text = useVariantText(product.leadTimeDays);

@@ -5,13 +5,54 @@
     "fashion": "时尚饰品",
     "custom": "定制设计",
     "wholesale": "批发合作",
-    "openMenu": "打开菜单"
+    "openMenu": "打开菜单",
+    "menu": "菜单"
   },
   "header": {
     "language": "语言",
     "themeToLight": "切换到浅色模式",
     "themeToDark": "切换到深色模式",
-    "account": "我的账户"
+    "account": "我的账户",
+    "cart": "购物车",
+    "cartWithNumber": "购物车（{{number}}）"
+  },
+  "cart": {
+    "title": "购物车",
+    "empty": "购物车是空的。",
+    "browse": "浏览全部商品",
+    "added": "已加入购物车",
+    "subtotal": "小计",
+    "view": "查看购物车",
+    "keepShopping": "继续购物",
+    "changeTo": "改为 {{max}} 件",
+    "loadError": "无法加载价格。您的购物车内容仍已保存。",
+    "limits": {
+      "maxQuantity": "未能全部加入：同一款商品最多可购买 {{max}} 件。",
+      "maxLines": "未能全部加入：购物车已满，最多 {{max}} 款不同商品。"
+    },
+    "problems": {
+      "unavailable": "商品已下架",
+      "soldOut": "已售罄",
+      "tooMany": "最多可购买 {{max}} 件",
+      "noPrice": "价格面议，暂不在线销售"
+    },
+    "total": "购物车合计",
+    "quantityOf": "{{name}} 的数量",
+    "remove": "移除",
+    "removeName": "移除 {{name}}",
+    "removed": "已从购物车移除",
+    "undo": "撤销",
+    "checkout": "结账",
+    "signIn": "登录后结账",
+    "checkoutSoon": "结账功能尚未开放。您的购物车会保存在此浏览器中。",
+    "fixFirst": "请先修改或移除标红的商品。",
+    "notForAdmins": "您当前以管理员身份登录。管理员账户不能购买商品。",
+    "otherMarket": "您的{{market}}购物车中有 {{number}} 件商品",
+    "markets": {
+      "AU": "澳大利亚",
+      "CN": "中国",
+      "US": "美国"
+    }
   },
   "hero": {
     "eyebrow": "2027年前，即将上线",
@@ -72,7 +113,8 @@
       "next": "下一张",
       "show": "查看第 {{number}} 张",
       "position": "{{number}} / {{total}}",
-      "inStock": "库存 {{stock}} 件",
+      "inStock": "有货",
+      "fewLeft": "仅剩少量",
       "soldOut": "已售罄",
       "madeToOrder": "接单定制，约需 {{days}} 天",
       "quantity": "数量",
@@ -81,7 +123,7 @@
       "summary": "价格汇总",
       "total": "合计",
       "addToCart": "加入购物车",
-      "cartSoon": "购物车尚未开放。您可以选择规格和数量查看价格。",
+      "notInCart": "暂无标价的商品还不能加入购物车。",
       "details": "商品详情",
       "sku": "商品编号",
       "weight": "重量",

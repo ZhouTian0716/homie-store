@@ -65,7 +65,7 @@ This is the main part. Mature platforms handle these quietly.
 ### Stock
 
 - [ ] **Two people buy the last ring.** Reduce stock in the same database transaction that creates the order, only if enough is left. DynamoDB [supports this](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html).
-- [ ] **Exact stock counts are public** on the product page, so competitors see them too, and they can be a minute old. Decided: show "Only a few left" at 3 or fewer instead of the number, and check stock again in the cart and at checkout. To be built with the [cart](../Tech/Notes/cart-design.md).
+- [ ] **Stock can be a minute old** on the product page and in the cart, so check it again at checkout. The exact number is private: shoppers see "Only a few left" at 3 or fewer. See the [cart design](../Tech/Notes/cart-design.md).
 - [ ] **Stock held by an unpaid checkout** must be released after a time limit.
 - [ ] **Keep a history of stock changes** (sold, returned, damaged, corrected), not just the current number.
 - [ ] **Returned does not mean sellable.** Someone must check the item first.

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { CartPreview, CartPreviewLine } from "../../packages/shared/src/schemas/cart.js";
 import type { CategoryNode } from "../../packages/shared/src/schemas/catalogue.js";
 import {
   defaultPageSize,
@@ -58,8 +59,7 @@ const variant = (
   sku: `RING-${metal}-${ringSize}`.toUpperCase(),
   options: { metal, ringSize },
   price: { amount: 1999, currency: "AUD" },
-  fulfilment: "stock",
-  stock: 3,
+  availability: "fewLeft",
   weightGrams: 2.5,
   media: [],
   ...changes,
@@ -97,12 +97,11 @@ const productDetail: ProductDetail = {
     },
   ],
   variants: [
-    variant("gold", "6", { stock: 0 }),
+    variant("gold", "6", { availability: "soldOut" }),
     variant("gold", "7", {}),
     variant("platinum", "7", {
       price: null,
-      fulfilment: "madeToOrder",
-      stock: null,
+      availability: "madeToOrder",
       media: [
         { type: "image", path: "platinum/front.jpg", description: "In platinum", isCover: true },
       ],
@@ -117,8 +116,43 @@ const productDetail: ProductDetail = {
   },
 };
 
+/** The same product, but platinum has a price. */
+const allPriced: ProductDetail = {
+  ...productDetail,
+  variants: productDetail.variants.map((item) => ({
+    ...item,
+    price: item.price ?? { amount: 1000, currency: "AUD" },
+  })),
+};
+
+/** What the API says about a cart. There are only 2 left of gold in size 7. */
+function previewCart({ lines }: { lines: { variantId: string; quantity: number }[] }): CartPreview {
+  const previewed = lines.map(({ variantId, quantity }): CartPreviewLine => {
+    const price = allPriced.variants.find((item) => item.variantId === variantId)?.price;
+    const tooMany = variantId === "gold-7" && quantity > 2;
+    return {
+      variantId,
+      quantity,
+      product: {
+        slug: productDetail.slug,
+        name: productDetail.name,
+        options: variantId === "gold-7" ? "Gold · US 7" : "Platinum · US 7",
+        image: null,
+        leadTimeDays: 25,
+        availability: "fewLeft",
+      },
+      unitPrice: price ?? null,
+      lineTotal: price && !tooMany ? { ...price, amount: price.amount * quantity } : null,
+      problem: tooMany ? "tooMany" : null,
+      maxQuantity: tooMany ? 2 : null,
+    };
+  });
+  const amount = previewed.reduce((sum, { lineTotal }) => sum + (lineTotal?.amount ?? 0), 0);
+  return { lines: previewed, subtotal: { amount, currency: "AUD" } };
+}
+
 /** Stands in for the public API. Returns what the page asked for, with the language and market. */
-async function fakeCatalogue(page: Page) {
+async function fakeCatalogue(page: Page, { hasCart = true, product = productDetail } = {}) {
   const requests: { input: ProductListInput; language?: string; market?: string }[] = [];
   await page.route("**/config.js", (route) =>
     route.fulfill({
@@ -141,9 +175,17 @@ async function fakeCatalogue(page: Page) {
     const names = url.pathname.split("/").at(-1)?.split(",") ?? [];
     const json = names.map((name, index) => {
       if (name === "categories.tree") return { result: { data: categories } };
+      if (name === "stores.get") {
+        return { result: { data: { buyingOptions: { cart: hasCart } } } };
+      }
+      if (name === "cart.preview") {
+        return {
+          result: { data: previewCart(inputs[index] as Parameters<typeof previewCart>[0]) },
+        };
+      }
       if (name === "products.bySlug") {
         const { slug } = inputs[index] as { slug: string };
-        if (slug === productDetail.slug) return { result: { data: productDetail } };
+        if (slug === product.slug) return { result: { data: product } };
         const data = { code: "NOT_FOUND", httpStatus: 404 };
         return { error: { message: "Unknown product", code: -32004, data } };
       }
@@ -322,7 +364,7 @@ test.describe("product page", () => {
     await expect(position).toHaveText("2 / 4");
   });
 
-  test("the price follows the variant and quantity, up to what is in stock", async ({ page }) => {
+  test("the price follows the variant and quantity, up to the limit", async ({ page }) => {
     await fakeCatalogue(page);
     await page.goto("/en-au/storefront/ring-1");
     const summary = page.getByRole("region", { name: "Price summary" });
@@ -338,12 +380,12 @@ test.describe("product page", () => {
     await more.click();
     await expect(summary.getByRole("status")).toHaveText("$39.98");
     await quantity.fill("50");
-    await expect(quantity).toHaveValue("3");
+    await expect(quantity).toHaveValue("10");
     await expect(more).toBeDisabled();
-    await expect(summary.getByRole("status")).toHaveText("$59.97");
+    await expect(summary.getByRole("status")).toHaveText("$199.90");
     await quantity.fill("");
     await quantity.blur();
-    await expect(quantity).toHaveValue("3");
+    await expect(quantity).toHaveValue("10");
 
     await page.getByRole("button", { name: "US 6 (Sold out)" }).click();
     await expect(summary.getByRole("status")).toHaveText("Sold out");
@@ -355,11 +397,11 @@ test.describe("product page", () => {
     await expect(summary.getByRole("status")).toHaveText("Price on request");
     await expect(page.getByRole("img", { name: "In platinum" })).toBeVisible();
     await quantity.fill("50");
-    await expect(quantity).toHaveValue("50");
+    await expect(quantity).toHaveValue("10");
     await expect(summary.getByRole("button", { name: "Add to cart" })).toBeDisabled();
 
     const table = page.getByRole("table", { name: "All options" });
-    await expect(table.getByRole("row", { name: "Gold · US 7" })).toContainText("3 in stock");
+    await expect(table.getByRole("row", { name: "Gold · US 7" })).toContainText("Only a few left");
     await expect(table.getByRole("row", { name: "Platinum" })).toContainText("about 25 days");
   });
 
@@ -403,6 +445,84 @@ test.describe("product page", () => {
       "aria-pressed",
       "true"
     );
+  });
+
+  test.describe("adding to the cart", () => {
+    const openRing = async (page: Page, options?: Parameters<typeof fakeCatalogue>[1]) => {
+      await fakeCatalogue(page, options);
+      await page.goto("/en-au/storefront/ring-1");
+      return {
+        add: page.getByRole("button", { name: "Add to cart" }),
+        panel: page.getByRole("dialog"),
+        cart: page.getByRole("banner").getByRole("link", { name: /^Cart/ }),
+        quantity: page.getByRole("textbox", { name: "Quantity" }),
+      };
+    };
+
+    test("adds every chosen variant and shows them beside the page", async ({ page }) => {
+      const { add, panel, cart, quantity } = await openRing(page, {
+        product: allPriced,
+      });
+      await quantity.fill("2");
+      await page.getByRole("button", { name: "Add another option" }).click();
+      await add.click();
+      await expect(panel.getByRole("heading", { name: "Added to your cart" })).toBeVisible();
+      await expect(panel).toContainText("Gold · US 7");
+      await expect(panel).toContainText("$19.99 × 2");
+      await expect(panel).toContainText("Platinum · US 7");
+      await expect(panel.getByRole("status")).toHaveText("$49.98");
+
+      await panel.getByRole("button", { name: "Keep shopping" }).click();
+      await expect(panel).toHaveCount(0);
+      await expect(page).toHaveURL("/en-au/storefront/ring-1");
+      await expect(cart).toHaveAccessibleName("Cart (3)");
+      await page.reload();
+      await expect(cart).toHaveAccessibleName("Cart (3)");
+
+      await add.click();
+      await panel.getByRole("link", { name: "View cart" }).click();
+      await expect(page).toHaveURL("/en-au/cart");
+    });
+
+    test("says if there are not enough, and can lower the quantity", async ({ page }) => {
+      const { add, panel, cart, quantity } = await openRing(page);
+      await quantity.fill("5");
+      await add.click();
+      await expect(panel).toContainText("You can buy up to 2");
+      await expect(panel.getByRole("status")).toHaveText("$0");
+      await panel.getByRole("button", { name: "Change to 2" }).click();
+      await expect(panel.getByRole("status")).toHaveText("$39.98");
+      await expect(panel).not.toContainText("You can buy up to");
+      await panel.getByRole("button", { name: "Close" }).click();
+      await expect(cart).toHaveAccessibleName("Cart (2)");
+    });
+
+    test("says if the limit keeps something out", async ({ page }) => {
+      const { add, panel, cart, quantity } = await openRing(page);
+      await quantity.fill("6");
+      await add.click();
+      await panel.getByRole("button", { name: "Keep shopping" }).click();
+      await add.click();
+      await expect(panel).toContainText("you can buy up to 10 of one piece");
+      await panel.getByRole("button", { name: "Keep shopping" }).click();
+      await expect(cart).toHaveAccessibleName("Cart (10)");
+    });
+
+    test("leaves out what has no price, and says so", async ({ page }) => {
+      const { add } = await openRing(page);
+      await expect(add).toBeEnabled();
+      await page.getByRole("button", { name: "Platinum", exact: true }).click();
+      await expect(add).toBeDisabled();
+      await expect(page.getByText("Pieces without a price cannot be added")).toBeVisible();
+      await page.getByRole("button", { name: "US 6 (Sold out)" }).click();
+      await expect(add).toBeDisabled();
+    });
+
+    test("is hidden in a market without a cart", async ({ page }) => {
+      const { add } = await openRing(page, { hasCart: false });
+      await expect(page.getByRole("region", { name: "Price summary" })).toBeVisible();
+      await expect(add).toHaveCount(0);
+    });
   });
 
   test("tax and delivery notes are for Australia only", async ({ page }) => {

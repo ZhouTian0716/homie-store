@@ -1,23 +1,27 @@
 import { segmentFromLocale } from "@homie/shared";
-import PersonOutlined from "@mui/icons-material/PersonOutlined";
-import AppBar from "@mui/material/AppBar";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Container from "@mui/material/Container";
-import IconButton from "@mui/material/IconButton";
-import Toolbar from "@mui/material/Toolbar";
-import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
+import { PersonOutlined } from "@mui/icons-material";
+import {
+  AppBar,
+  Box,
+  Button,
+  Container,
+  IconButton,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router";
 import { useLocale } from "../app/useLocale";
+import { CartButton } from "../cart/components/CartButton";
 import { auth } from "../config/api";
 import { brand } from "../config/brand";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { navItems } from "./navItems";
+import { PhoneMenu } from "./PhoneMenu";
 import { ThemeModeToggle } from "./ThemeModeToggle";
 
-const navItems = ["fine", "fashion", "custom", "wholesale"] as const;
-
+/** Phones are too narrow for all of it, so there a menu holds everything except the cart. */
 export function AppHeader() {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -48,28 +52,33 @@ export function AppHeader() {
           >
             {brand.wordmark}
           </Typography>
-          <LanguageSwitcher />
-          <ThemeModeToggle />
-          {auth && (
-            <Tooltip title={t("header.account")}>
-              <IconButton
-                aria-label={t("header.account")}
-                component={RouterLink}
-                to={`/${segmentFromLocale(locale)}/account`}
-                color="inherit"
-              >
-                <PersonOutlined />
-              </IconButton>
-            </Tooltip>
-          )}
+          <Box sx={{ display: { xs: "none", sm: "flex" }, gap: 1 }}>
+            <LanguageSwitcher />
+            <ThemeModeToggle />
+            {auth && (
+              <Tooltip title={t("header.account")}>
+                <IconButton
+                  aria-label={t("header.account")}
+                  component={RouterLink}
+                  to={`/${segmentFromLocale(locale)}/account`}
+                  color="inherit"
+                >
+                  <PersonOutlined />
+                </IconButton>
+              </Tooltip>
+            )}
+          </Box>
+          <CartButton />
+          <Box sx={{ display: { sm: "none" } }}>
+            <PhoneMenu />
+          </Box>
         </Toolbar>
         <Box
           component="nav"
           sx={{
-            display: "flex",
-            justifyContent: { xs: "flex-start", md: "center" },
-            gap: { xs: 0.5, md: 3 },
-            overflowX: "auto",
+            display: { xs: "none", sm: "flex" },
+            justifyContent: "center",
+            gap: { sm: 0.5, md: 3 },
             pb: 1,
           }}
         >

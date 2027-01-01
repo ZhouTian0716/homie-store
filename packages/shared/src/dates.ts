@@ -15,10 +15,10 @@ export const toIso = (value?: ConfigType) => dayjs(value).toISOString();
 // These use the time zone of the machine they run on: the visitor's own in the browser, but UTC on
 // Lambda. Before showing dates from the API (such as in emails), add a time zone option.
 
-/** For example "26 Dec 2026". */
+/** For example "26/12/26". */
 export const formatDate = (value: ConfigType) => dayjs(value).format("DD/MM/YY");
 
-/** For example "26 Dec 2026, 1:22 am". */
+/** For example "26/12/26, 01:22 am". */
 export const formatDateTime = (value: ConfigType) => dayjs(value).format("DD/MM/YY, hh:mm a");
 
 /** How much `formatLongDate` shows. Each follows the language's own order and style. */

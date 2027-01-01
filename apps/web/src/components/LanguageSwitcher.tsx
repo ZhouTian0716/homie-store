@@ -1,26 +1,17 @@
-import { ENABLED_LOCALES, LOCALES, segmentFromLocale } from "@homie/shared";
-import Translate from "@mui/icons-material/Translate";
-import Button from "@mui/material/Button";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
+import { ENABLED_LOCALES, LOCALES } from "@homie/shared";
+import { Translate } from "@mui/icons-material";
+import { Button, Menu, MenuItem } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router";
 import { useLocale } from "../app/useLocale";
+import { useSwitchLocale } from "../app/useSwitchLocale";
 
-/** Switches language by changing the first URL segment, keeping the rest of the page path. */
+/** A button with a menu of the languages. */
 export function LanguageSwitcher() {
   const { t } = useTranslation();
   const locale = useLocale();
-  const navigate = useNavigate();
-  const { pathname, search, hash } = useLocation();
+  const switchLocale = useSwitchLocale();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-
-  const switchTo = (next: (typeof ENABLED_LOCALES)[number]) => {
-    setAnchor(null);
-    const rest = pathname.split("/").slice(2).join("/");
-    void navigate(`/${segmentFromLocale(next)}${rest ? `/${rest}` : ""}${search}${hash}`);
-  };
 
   return (
     <>
@@ -40,7 +31,10 @@ export function LanguageSwitcher() {
             key={option}
             selected={option === locale}
             lang={option}
-            onClick={() => switchTo(option)}
+            onClick={() => {
+              setAnchor(null);
+              switchLocale(option);
+            }}
           >
             {LOCALES[option].label}
           </MenuItem>

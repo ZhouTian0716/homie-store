@@ -86,13 +86,19 @@ export function ProductView({ product }: { product: ProductDetail }) {
               />
             ))}
             {max > 0 && (
-              // The key forgets what was being typed for another variant.
-              <QuantityField
-                key={variant.variantId}
-                value={quantity}
-                max={max}
-                onChange={selection.setQuantity}
-              />
+              <div>
+                <Typography variant="subtitle2" component="h2" sx={{ mb: 1 }}>
+                  {t("storefront.product.quantity")}
+                </Typography>
+                {/* The key forgets what was being typed for another variant. */}
+                <QuantityField
+                  key={variant.variantId}
+                  label={t("storefront.product.quantity")}
+                  value={quantity}
+                  max={max}
+                  onChange={selection.setQuantity}
+                />
+              </div>
             )}
             {variants.length > 1 && (
               <Button

@@ -1,5 +1,7 @@
 import type { Locale } from "@homie/shared";
+import { fewLeftAt } from "@homie/shared/cart";
 import type {
+  availabilitySchema,
   ProductDetail,
   ProductList,
   ProductListInput,
@@ -7,6 +9,7 @@ import type {
 } from "@homie/shared/schemas/product";
 import type { RichText } from "@homie/shared/schemas/rich-text";
 import { TRPCError } from "@trpc/server";
+import type { z } from "zod";
 import type { Attribute, Category, Market, Product, Store, Variant } from "../../db/entities.js";
 import { cached } from "../../lib/cache.js";
 import { localise } from "../../lib/locale.js";
@@ -14,7 +17,7 @@ import { attributesOf, withSubcategories } from "../categories/service.js";
 import { resolvePrice, type ResolvedPrice } from "./pricing.js";
 import { listPublishedContent, loadCatalogue } from "./repository.js";
 
-interface StoreContext {
+export interface StoreContext {
   store: Store;
   market: Market;
   locale: Locale;
@@ -27,10 +30,10 @@ interface Candidate {
   variant: Variant;
 }
 
-const getCatalogue = (storeId: string) =>
+export const getCatalogue = (storeId: string) =>
   cached(`catalogue:${storeId}`, () => loadCatalogue(storeId));
 
-const isOnSale = ({ status, markets }: Product, { marketId }: Market) =>
+export const isOnSale = ({ status, markets }: Product, { marketId }: Market) =>
   status === "published" && markets.includes(marketId);
 
 /** Filters, sorts and counts in memory: the catalogue is a few hundred products (Tech Stack D14). */
@@ -150,8 +153,7 @@ export async function getProductBySlug(
       sku: variant.sku,
       options: variant.options,
       price: resolvePrice(variant, market)?.price ?? null,
-      fulfilment: variant.fulfilment,
-      stock: variant.fulfilment === "stock" ? (variant.stock ?? 0) : null,
+      availability: getAvailability(variant),
       weightGrams: variant.weightGrams ?? null,
       media: localiseMedia(variant.media, locale),
     })),
@@ -160,6 +162,16 @@ export async function getProductBySlug(
     leadTimeDays: trade.leadTimeDays,
     content: await findContent(productId, locale),
   };
+}
+
+/** What shoppers may know about the stock. Never send them the number. */
+export function getAvailability({
+  fulfilment,
+  stock = 0,
+}: Pick<Variant, "fulfilment" | "stock">): z.infer<typeof availabilitySchema> {
+  if (fulfilment === "madeToOrder") return "madeToOrder";
+  if (stock === 0) return "soldOut";
+  return stock <= fewLeftAt ? "fewLeft" : "inStock";
 }
 
 /** The published text in the shopper's language, else in English. */
@@ -199,7 +211,8 @@ const localiseMedia = (media: Product["media"] = [], locale: Locale): ShopperMed
     description: description ? localise(description, locale) : null,
   }));
 
-function pickImage(media: Product["media"], locale: Locale) {
+/** The cover, or the first picture if the cover is a video. */
+export function pickImage(media: Product["media"], locale: Locale) {
   const images = localiseMedia(media, locale).filter(({ type }) => type === "image");
   const image = images.find(({ isCover }) => isCover) ?? images[0];
   return image ? { path: image.path, description: image.description } : null;

@@ -19,6 +19,10 @@ const ProductPage = lazy(() =>
   import("../pages/ProductPage").then((page) => ({ default: page.ProductPage }))
 );
 
+const CartPage = lazy(() =>
+  import("../pages/CartPage").then((page) => ({ default: page.CartPage }))
+);
+
 const AccountPage = lazy(() =>
   import("../account/AccountPage").then((page) => ({ default: page.AccountPage }))
 );
@@ -60,6 +64,14 @@ export function AppRoutes() {
           element={
             <Suspense fallback={null}>
               <ProductPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="cart"
+          element={
+            <Suspense fallback={null}>
+              <CartPage />
             </Suspense>
           }
         />
