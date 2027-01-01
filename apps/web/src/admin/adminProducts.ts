@@ -11,12 +11,16 @@ export const adminProductsQuery = trpc.admin.products.list.queryOptions(undefine
 });
 
 /**
- * Puts a product the API just saved into that list, instead of loading it again.
+ * Puts a product the API just saved into that list, instead of loading it again. Does
+ * nothing if the list is not loaded yet.
  */
 export function showSavedProduct(saved: AdminProduct) {
-  queryClient.setQueryData(adminProductsQuery.queryKey, (products = []) =>
-    products.some(({ productId }) => productId === saved.productId)
-      ? products.map((product) => (product.productId === saved.productId ? saved : product))
-      : [saved, ...products]
+  queryClient.setQueryData(
+    adminProductsQuery.queryKey,
+    (products) =>
+      products &&
+      (products.some(({ productId }) => productId === saved.productId)
+        ? products.map((product) => (product.productId === saved.productId ? saved : product))
+        : [saved, ...products])
   );
 }

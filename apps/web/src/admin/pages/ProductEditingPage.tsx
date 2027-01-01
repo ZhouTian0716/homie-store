@@ -1,34 +1,42 @@
 import { Alert, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { Link as RouterLink, useNavigate, useParams } from "react-router";
+import { trpc } from "../../lib/trpc";
 import { productsPath } from "../adminNav";
 import { EditProductForm } from "../components/EditProductForm";
-import { adminProductsQuery } from "../adminProducts";
 
 export function ProductEditingPage() {
-  const { productId } = useParams();
+  const { productId = "" } = useParams();
   const navigate = useNavigate();
-  // The same list as the Products table, so a product opened from there shows at once.
-  const { data: products, isError } = useQuery(adminProductsQuery);
-  const product = products?.find((item) => item.productId === productId);
+  // Loaded once per visit: a reload in the background must not replace what someone is editing.
+  const { data, error } = useQuery(
+    trpc.admin.products.get.queryOptions(
+      { productId },
+      {
+        staleTime: Infinity,
+        gcTime: 0,
+        retry: (failures, { data }) => data?.code !== "NOT_FOUND" && failures < 3,
+      }
+    )
+  );
 
   return (
     <>
       <Typography variant="h4" component="h1" sx={{ mb: 3 }}>
         Edit product
       </Typography>
-      {product && (
+      {data && (
         <EditProductForm
-          key={product.productId}
-          product={product}
+          key={productId}
+          detail={data}
           onClose={() => void navigate(productsPath)}
         />
       )}
-      {!product && !products && !isError && <CircularProgress aria-label="Loading" />}
-      {!product && (products || isError) && (
+      {!data && !error && <CircularProgress aria-label="Loading" />}
+      {error && (
         <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
           <Alert severity="error">
-            {products
+            {error.data?.code === "NOT_FOUND"
               ? "This product does not exist."
               : "Could not load the product. Please try again."}
           </Alert>

@@ -3,19 +3,32 @@ import {
   mediaCacheControl,
   mediaFileRules,
   type AdminProduct,
+  type AdminProductDetail,
   type AdminVariant,
+  type ContentImageUploadInput,
   type Media,
   type MediaContentType,
+  type ProductContentInput,
   type ProductCreateInput,
   type ProductUpdateInput,
   type VariantCreateInput,
   type VariantInput,
   type VariantUpdateInput,
 } from "@homie/shared/schemas/product";
+import { emptyRichText, type RichText } from "@homie/shared/schemas/rich-text";
 import { TRPCError } from "@trpc/server";
 import { randomUUID } from "node:crypto";
-import type { Category, Market, Product, Store, Variant } from "../../db/entities.js";
+import type {
+  Category,
+  Market,
+  Product,
+  ProductContentDraft,
+  PublishedProductContent,
+  Store,
+  Variant,
+} from "../../db/entities.js";
 import { productMediaFolder } from "../../lib/product-media.js";
+import { createRichTextImageUpload } from "../../lib/rich-text-image.js";
 import { createUploadUrl } from "../../lib/storage.js";
 import { createUlid } from "../../lib/ulid.js";
 import { listCategories } from "../categories/repository.js";
@@ -27,7 +40,9 @@ import {
   getProduct,
   isSkuTaken,
   isSlugTaken,
+  listContentDrafts,
   loadCatalogue,
+  replaceProduct,
   replaceRecord,
   type ProductWithVariants,
 } from "./repository.js";
@@ -35,6 +50,8 @@ import { describe } from "./service.js";
 
 // Nothing here is cached, so admins see changes at once. Shoppers see them within a minute.
 // Every save returns the whole product as the admin list shows it.
+
+const languages = ["en", "zh-CN"] as const;
 
 /** What a product's IDs refer to. */
 interface Context {
@@ -57,6 +74,31 @@ export async function listAdminProducts(store: Store): Promise<AdminProduct[]> {
     listStoreMarkets(store),
   ]);
   return products.map((product) => toAdminProduct(product, { categories, markets }));
+}
+
+/** One product with its long texts, for the edit page. */
+export async function getAdminProduct(
+  store: Store,
+  productId: string
+): Promise<AdminProductDetail> {
+  const [product, context] = await Promise.all([findProduct(store, productId), loadContext(store)]);
+  // After the product: if someone saves in between, the product's `updatedAt` is the older one, and
+  // the API refuses to save over their change.
+  const drafts = await listContentDrafts(productId);
+  const read = (language: (typeof languages)[number]) => {
+    const draft = drafts.find((item) => item.language === language);
+    return {
+      text: draft ? (JSON.parse(draft.content) as RichText) : emptyRichText,
+      updatedAt: draft?.updatedAt ?? null,
+      publishedAt: draft?.publishedAt ?? null,
+    };
+  };
+  return {
+    product: toAdminProduct(product, context),
+    description: product.description.en,
+    descriptionZh: product.description["zh-CN"] ?? "",
+    content: { en: read("en"), "zh-CN": read("zh-CN") },
+  };
 }
 
 export async function createProduct(
@@ -106,20 +148,60 @@ export async function createProduct(
 
 export async function updateProduct(
   store: Store,
-  { productId, updatedAt, name, nameZh, status, media }: ProductUpdateInput
+  input: ProductUpdateInput
 ): Promise<AdminProduct> {
+  const { productId, updatedAt, status, media } = input;
   const [current, context] = await Promise.all([findProduct(store, productId), loadContext(store)]);
   checkMedia(current, media);
   const { variants, ...product } = current;
   const saved: Product = {
     ...product,
-    name: { ...product.name, en: name, "zh-CN": nameZh || undefined },
+    name: { ...product.name, en: input.name, "zh-CN": input.nameZh || undefined },
+    description: {
+      ...product.description,
+      en: input.description,
+      "zh-CN": input.descriptionZh || undefined,
+    },
     status,
     media,
     updatedAt: new Date().toISOString(),
   };
-  if (!(await replaceRecord(saved, { updatedAt }))) failStale("product");
+  const contents = await contentChanges(saved, input.content);
+  if (!(await replaceProduct(saved, { updatedAt }, contents))) failStale("product");
   return toAdminProduct({ ...saved, variants }, context);
+}
+
+/** What has to be written for each language: its draft, its published text, both or nothing. */
+async function contentChanges(
+  { storeId, productId, updatedAt }: Product,
+  content: ProductContentInput
+) {
+  const drafts = await listContentDrafts(productId);
+  return languages.flatMap((language) => {
+    const draft = drafts.find((item) => item.language === language);
+    const { text, publish } = content[language];
+    const json = JSON.stringify(text);
+    const isChanged = json !== (draft?.content ?? JSON.stringify(emptyRichText));
+    const isLive = draft?.publishedAt === draft?.updatedAt; // also if there is nothing yet
+    if (!isChanged && (!publish || isLive)) return [];
+
+    const fields = { storeId, productId, language, content: json, updatedAt };
+    const savedDraft: ProductContentDraft = {
+      entityType: "ProductContentDraft",
+      ...fields,
+      publishedAt: publish ? updatedAt : (draft?.publishedAt ?? null),
+      createdAt: draft?.createdAt ?? updatedAt,
+    };
+    const published: PublishedProductContent = {
+      entityType: "PublishedProductContent",
+      ...fields,
+      createdAt: updatedAt,
+    };
+    return [
+      { record: savedDraft, replaces: draft?.updatedAt },
+      ...(publish ? [{ record: published, replaces: draft?.publishedAt ?? undefined }] : []),
+    ];
+  });
 }
 
 export async function createVariant(
@@ -178,6 +260,14 @@ export async function createMediaUpload(
     bytes,
   });
   return { path, url };
+}
+
+/** The same for an image in the product's content. */
+export async function createContentImageUpload(
+  store: Store,
+  { productId, ...image }: ContentImageUploadInput
+) {
+  return createRichTextImageUpload(folderOf(await findProduct(store, productId)), image);
 }
 
 // ---- Checks. CONFLICT messages are shown to the admin; the others mean the form has a bug.

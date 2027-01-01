@@ -17,6 +17,9 @@ export const keys = {
   policyVersionPrefix: (id: PolicyId) => `${policyPrefix(id)}VERSION#`,
   /** A product and all its variants. */
   productPartition: (productId: string) => `PRODUCT#${productId}`,
+  // The long texts of a product. Separate, so loading the product does not load them.
+  contentDraftPartition: (productId: string) => `PRODUCT#${productId}#CONTENT-DRAFT`,
+  publishedContentPartition: (productId: string) => `PRODUCT#${productId}#CONTENT`,
   /** GSI1: products in a category. The sort key starts with the status, then the date. */
   categoryProducts: (storeId: string, categoryId: string) => `STORE#${storeId}#CAT#${categoryId}`,
   /** GSI1: all variants of a store, by SKU. */
@@ -57,6 +60,10 @@ function keysOf(entity: Entity) {
         GSI1PK: keys.storeVariants(entity.storeId),
         GSI1SK: entity.sku,
       };
+    case "ProductContentDraft":
+      return { PK: keys.contentDraftPartition(entity.productId), SK: entity.language };
+    case "PublishedProductContent":
+      return { PK: keys.publishedContentPartition(entity.productId), SK: entity.language };
     case "PolicyDraft":
       return keys.policyDraft(entity.storeId, entity);
     case "PolicyVersion":

@@ -4,7 +4,9 @@ import {
   marketSchema,
   policyDraftSchema,
   policyVersionSchema,
+  productContentDraftSchema,
   productSchema,
+  publishedProductContentSchema,
   storeSchema,
   variantSchema,
 } from "../src/db/entities.js";
@@ -20,6 +22,8 @@ const schemas = {
   Category: categorySchema,
   Product: productSchema,
   Variant: variantSchema,
+  ProductContentDraft: productContentDraftSchema,
+  PublishedProductContent: publishedProductContentSchema,
   PolicyDraft: policyDraftSchema,
   PolicyVersion: policyVersionSchema,
 };

@@ -33,7 +33,7 @@ const attrsSchema = z.object({
   /** Images: path in the product media bucket, not a full address, because the domain can change. */
   path: z
     .string()
-    .regex(/^stores\/[a-z0-9-]+\/policies\/[a-z0-9-]+\.(jpg|svg)$/)
+    .regex(/^stores\/[a-z0-9-]+\/(policies|products\/[A-Z0-9]+)\/[a-z0-9-]+\.(jpg|svg)$/)
     .optional(),
   alt: z.string().max(300).nullish(),
   width: z.number().positive().nullish(),
@@ -93,3 +93,29 @@ export const richTextSchema = z
 export type RichText = z.infer<typeof richTextSchema>;
 
 export const emptyRichText: RichText = { type: "doc", content: [{ type: "paragraph" }] };
+
+// ---- Uploading images for formatted text
+
+const richTextImageTypeSchema = z.enum(["image/jpeg", "image/svg+xml"]);
+export type RichTextImageType = z.infer<typeof richTextImageTypeSchema>;
+
+/** SVGs are uploaded as they are. The website turns every other picture into a JPEG. */
+export const richTextImageRules: Record<
+  RichTextImageType,
+  { extension: string; maxBytes: number }
+> = {
+  "image/jpeg": { extension: "jpg", maxBytes: 5_000_000 },
+  "image/svg+xml": { extension: "svg", maxBytes: 500_000 },
+};
+
+export const richTextImageUploadInputSchema = z
+  .object({
+    contentType: richTextImageTypeSchema,
+    /** Exact size of the file. S3 refuses an upload of any other size. */
+    bytes: z.number().int().min(1),
+  })
+  .refine(({ contentType, bytes }) => bytes <= richTextImageRules[contentType].maxBytes, {
+    path: ["bytes"],
+    message: "The file is too big",
+  });
+export type RichTextImageUploadInput = z.infer<typeof richTextImageUploadInputSchema>;

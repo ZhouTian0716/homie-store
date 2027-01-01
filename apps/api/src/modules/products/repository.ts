@@ -1,9 +1,12 @@
 import { z } from "zod";
 import {
+  productContentDraftSchema,
   productSchema,
   variantSchema,
   type Category,
   type Product,
+  type ProductContentDraft,
+  type PublishedProductContent,
   type Variant,
 } from "../../db/entities.js";
 import { keys, toItem } from "../../db/items.js";
@@ -58,8 +61,31 @@ export async function getProduct(productId: string): Promise<ProductWithVariants
 }
 
 /** False if someone else saved the record since it was read. */
-export const replaceRecord = (record: Product | Variant, previous: { updatedAt: string }) =>
+export const replaceRecord = (record: Variant, previous: { updatedAt: string }) =>
   putItems([{ item: toItem(record), replaces: previous.updatedAt }]);
+
+export async function listContentDrafts(productId: string): Promise<ProductContentDraft[]> {
+  const items = await queryAll({
+    KeyConditionExpression: "PK = :pk",
+    ExpressionAttributeValues: { ":pk": keys.contentDraftPartition(productId) },
+    ConsistentRead: true,
+  });
+  return productContentDraftSchema.array().parse(items);
+}
+
+/**
+ * Saves a product with the contents that changed, or nothing at all. False if someone else saved
+ * any of them since they were read.
+ */
+export const replaceProduct = (
+  product: Product,
+  previous: { updatedAt: string },
+  contents: { record: ProductContentDraft | PublishedProductContent; replaces?: string }[]
+) =>
+  putItems([
+    { item: toItem(product), replaces: previous.updatedAt },
+    ...contents.map(({ record, replaces }) => ({ item: toItem(record), replaces })),
+  ]);
 
 export const addRecords = (records: (Product | Variant)[]) =>
   putItems(records.map((record) => ({ item: toItem(record) })));

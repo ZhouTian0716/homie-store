@@ -22,6 +22,12 @@ export type Text = z.infer<typeof textSchema>;
 const localeSchema = z.enum(["en-AU", "zh-CN", "en-US"]);
 const idSchema = z.ulid();
 
+/**
+ * The editor's JSON (shared/schemas/rich-text), as text: DynamoDB allows 32 levels of nesting,
+ * which a list inside a table can reach.
+ */
+const richTextJsonSchema = z.string();
+
 const recordFields = {
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -160,16 +166,41 @@ export const variantSchema = z
   });
 export type Variant = z.infer<typeof variantSchema>;
 
+/**
+ * The long introduction of a product in one language. Not in the product itself, because every list
+ * loads all products.
+ */
+const productContentFields = {
+  storeId: slugSchema,
+  productId: idSchema,
+  language: z.enum(["en", "zh-CN"]),
+  content: richTextJsonSchema,
+};
+
+/** The text that admins edit. Never send this to shoppers. */
+export const productContentDraftSchema = z.object({
+  entityType: z.literal("ProductContentDraft"),
+  ...productContentFields,
+  /** When it was last published. Null if never. */
+  publishedAt: z.iso.datetime().nullable(),
+  ...recordFields,
+});
+export type ProductContentDraft = z.infer<typeof productContentDraftSchema>;
+
+/** The text that shoppers see. Publishing again replaces it. */
+export const publishedProductContentSchema = z.object({
+  entityType: z.literal("PublishedProductContent"),
+  ...productContentFields,
+  ...recordFields,
+});
+export type PublishedProductContent = z.infer<typeof publishedProductContentSchema>;
+
 const policyFields = {
   storeId: slugSchema,
   type: policyTypeSchema,
   locale: localeSchema,
   title: z.string(),
-  /**
-   * The editor's JSON (shared/schemas/rich-text), as text: DynamoDB allows 32 levels of nesting,
-   * which a list inside a table can reach.
-   */
-  content: z.string(),
+  content: richTextJsonSchema,
 };
 
 /** The text of a policy that admins edit. Never send this to shoppers. */
@@ -191,4 +222,13 @@ export const policyVersionSchema = z.object({
 });
 export type PolicyVersion = z.infer<typeof policyVersionSchema>;
 
-export type Entity = Market | Store | Category | Product | Variant | PolicyDraft | PolicyVersion;
+export type Entity =
+  | Market
+  | Store
+  | Category
+  | Product
+  | Variant
+  | ProductContentDraft
+  | PublishedProductContent
+  | PolicyDraft
+  | PolicyVersion;

@@ -1,20 +1,20 @@
 import type { Locale } from "@homie/shared";
 import {
-  policyImageRules,
   type AdminPolicy,
   type Policy,
   type PolicyId,
-  type PolicyImageUploadInput,
   type PolicySaveInput,
   type PolicyType,
 } from "@homie/shared/schemas/policy";
-import { mediaCacheControl } from "@homie/shared/schemas/product";
-import { emptyRichText, type RichText } from "@homie/shared/schemas/rich-text";
+import {
+  emptyRichText,
+  type RichText,
+  type RichTextImageUploadInput,
+} from "@homie/shared/schemas/rich-text";
 import { TRPCError } from "@trpc/server";
-import { randomUUID } from "node:crypto";
 import type { PolicyDraft, Store } from "../../db/entities.js";
 import { policyMediaFolder } from "../../lib/policy-media.js";
-import { createUploadUrl } from "../../lib/storage.js";
+import { createRichTextImageUpload } from "../../lib/rich-text-image.js";
 import { getDraft, getLatestVersion, saveDraft } from "./repository.js";
 
 /** What shoppers read. */
@@ -70,21 +70,8 @@ export async function savePolicy(
   return toAdminPolicy(draft);
 }
 
-/** A link for the browser to upload one image with. */
-export async function createImageUpload(
-  { storeId }: Store,
-  { contentType, bytes }: PolicyImageUploadInput
-) {
-  const path = `${policyMediaFolder(storeId)}${randomUUID()}.${policyImageRules[contentType].extension}`;
-  const url = await createUploadUrl({
-    bucket: "PRODUCT_MEDIA_BUCKET",
-    path,
-    contentType,
-    cacheControl: mediaCacheControl,
-    bytes,
-  });
-  return { path, url };
-}
+export const createImageUpload = ({ storeId }: Store, input: RichTextImageUploadInput) =>
+  createRichTextImageUpload(policyMediaFolder(storeId), input);
 
 // The procedures' output schemas check what this returns.
 const parseContent = (content: string) => JSON.parse(content) as RichText;

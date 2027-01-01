@@ -199,6 +199,31 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
     });
   });
 
+  await page.route("**/v1/trpc/admin.products.get?*", (route) => {
+    const input = new URL(route.request().url()).searchParams.get("input") ?? "";
+    const product = [solitaire, cuff, necklace].find(({ productId }) => input.includes(productId));
+    const text = { type: "doc", content: [{ type: "paragraph" }] };
+    const empty = { text, updatedAt: null, publishedAt: null };
+    return route.fulfill({
+      status: product ? 200 : 404,
+      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: [
+        product
+          ? {
+              result: {
+                data: {
+                  product,
+                  description: "A test piece.",
+                  descriptionZh: "测试商品。",
+                  content: { en: empty, "zh-CN": empty },
+                },
+              },
+            }
+          : { error: { message: "Unknown product", code: -32004, data: { code: "NOT_FOUND" } } },
+      ],
+    });
+  });
+
   const jam = {
     id: "user-1",
     email: "jam@example.com",

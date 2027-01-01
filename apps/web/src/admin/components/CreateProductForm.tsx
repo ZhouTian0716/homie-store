@@ -112,7 +112,7 @@ export function CreateProductForm({ onClose }: { onClose: () => void }) {
       />
       <TextField
         {...register("description")}
-        label="Description"
+        label="Short description"
         multiline
         minRows={2}
         error={Boolean(errors.description)}
@@ -120,7 +120,7 @@ export function CreateProductForm({ onClose }: { onClose: () => void }) {
       />
       <TextField
         {...register("descriptionZh")}
-        label="Chinese description"
+        label="Chinese short description"
         multiline
         minRows={2}
         error={Boolean(errors.descriptionZh)}

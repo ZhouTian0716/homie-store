@@ -4,7 +4,6 @@ import { policyFieldsSchema, type AdminPolicy, type PolicyId } from "@homie/shar
 import {
   Alert,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -19,10 +18,14 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { queryClient } from "../../lib/queryClient";
-import { trpc } from "../../lib/trpc";
-import { uploadPolicyImage } from "../uploadPolicyImage";
+import { trpc, trpcClient } from "../../lib/trpc";
+import { uploadRichTextImage } from "../uploadRichTextImage";
+import { PublishStatus } from "./PublishStatus";
 import { RichTextEditor } from "./RichTextEditor";
 import { SaveError } from "./SaveError";
+
+const uploadImage = (file: File) =>
+  uploadRichTextImage(file, (input) => trpcClient.admin.policies.createImageUpload.mutate(input));
 
 interface PolicyFormProps {
   id: PolicyId;
@@ -76,7 +79,11 @@ export function PolicyForm({ id, policy, onDirtyChange }: PolicyFormProps) {
           useFlexGap
           sx={{ alignItems: "center", flexWrap: "wrap" }}
         >
-          <Status policy={policy} changed={isDirty} />
+          <PublishStatus
+            changed={isDirty}
+            updatedAt={policy.updatedAt}
+            publishedAt={policy.publishedAt}
+          />
           <Typography variant="body2" sx={{ color: "text.secondary", flexGrow: 1 }}>
             {policy.publishedAt
               ? `Last published ${formatDateTime(policy.publishedAt)}`
@@ -117,7 +124,7 @@ export function PolicyForm({ id, policy, onDirtyChange }: PolicyFormProps) {
               label="Policy text"
               initialContent={policy.content}
               onChange={field.onChange}
-              uploadImage={uploadPolicyImage}
+              uploadImage={uploadImage}
               onUploadingChange={setUploading}
               disabled={save.isPending}
             />
@@ -143,13 +150,4 @@ export function PolicyForm({ id, policy, onDirtyChange }: PolicyFormProps) {
       </Dialog>
     </form>
   );
-}
-
-function Status({ policy, changed }: { policy: AdminPolicy; changed: boolean }) {
-  if (changed) return <Chip size="small" color="warning" label="Unsaved changes" />;
-  if (!policy.publishedAt) return <Chip size="small" label="Not published" />;
-  if (policy.publishedAt !== policy.updatedAt) {
-    return <Chip size="small" color="info" label="Draft not published" />;
-  }
-  return <Chip size="small" color="success" label="Published" />;
 }

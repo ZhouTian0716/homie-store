@@ -55,26 +55,3 @@ export const policySaveInputSchema = policyFieldsSchema.extend({
   publish: z.boolean(),
 });
 export type PolicySaveInput = z.infer<typeof policySaveInputSchema>;
-
-// ---- admin.policies.createImageUpload
-
-const policyImageTypeSchema = z.enum(["image/jpeg", "image/svg+xml"]);
-export type PolicyImageType = z.infer<typeof policyImageTypeSchema>;
-
-/** SVGs are uploaded as they are. The website turns every other picture into a JPEG. */
-export const policyImageRules: Record<PolicyImageType, { extension: string; maxBytes: number }> = {
-  "image/jpeg": { extension: "jpg", maxBytes: 5_000_000 },
-  "image/svg+xml": { extension: "svg", maxBytes: 500_000 },
-};
-
-export const policyImageUploadInputSchema = z
-  .object({
-    contentType: policyImageTypeSchema,
-    /** Exact size of the file. S3 refuses an upload of any other size. */
-    bytes: z.number().int().min(1),
-  })
-  .refine(({ contentType, bytes }) => bytes <= policyImageRules[contentType].maxBytes, {
-    path: ["bytes"],
-    message: "The file is too big",
-  });
-export type PolicyImageUploadInput = z.infer<typeof policyImageUploadInputSchema>;

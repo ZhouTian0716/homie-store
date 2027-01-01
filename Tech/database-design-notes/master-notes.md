@@ -13,7 +13,7 @@ What is built today, as of 2027-01-01. The code is the source of truth, so if so
 ## 1. Overview
 
 - **One DynamoDB table holds everything:** `homie-store-dev` and `homie-store-prod`.
-- **Seven entities:** Market, Store, Category, Product, Variant, PolicyDraft and PolicyVersion.
+- **Nine entities:** Market, Store, Category, Product, Variant, ProductContentDraft, PublishedProductContent, PolicyDraft and PolicyVersion.
 - **Two extra indexes,** GSI1 and GSI2, for lookups the main keys can't answer.
 - **Prod is protected:** point-in-time recovery and deletion protection are on, and the table is kept if its stack is deleted. Dev has none of these.
 
@@ -22,7 +22,7 @@ Not everything is in the table:
 | Data                  | Stored in | How it is linked                                          |
 | --------------------- | --------- | --------------------------------------------------------- |
 | Users and profiles    | Cognito   | User ID (`sub`). Admins are in the `admin` group          |
-| Pictures and videos   | S3        | Products, variants and policies store the file's path, not its URL |
+| Pictures and videos   | S3        | Products, variants, product contents and policies store the file's path, not its URL |
 
 ## 2. How the entities relate
 
@@ -34,6 +34,8 @@ erDiagram
   CATEGORY ||--o{ PRODUCT : contains
   PRODUCT }o--|{ MARKET : "sold in"
   PRODUCT ||--|{ VARIANT : "comes in"
+  PRODUCT ||--o{ PRODUCT_CONTENT_DRAFT : edits
+  PRODUCT ||--o{ PUBLISHED_PRODUCT_CONTENT : shows
   STORE ||--o{ POLICY_DRAFT : edits
   STORE ||--o{ POLICY_VERSION : publishes
 ```
@@ -49,10 +51,12 @@ DynamoDB does not enforce these links. The API checks them when an admin saves.
 | Category | `STORE#<storeId>`     | `CAT#<categoryId>` |                                    |                        |                        |          |
 | Product  | `PRODUCT#<productId>` | `META`             | `STORE#<storeId>#CAT#<categoryId>` | `<STATUS>#<createdAt>` | `STORE#<storeId>#SLUG` | `<slug>` |
 | Variant  | `PRODUCT#<productId>` | `VAR#<variantId>`  | `STORE#<storeId>#VARIANT`          | `<sku>`                |                        |          |
+| ProductContentDraft | `PRODUCT#<productId>#CONTENT-DRAFT` | `<language>` | | | | |
+| PublishedProductContent | `PRODUCT#<productId>#CONTENT` | `<language>` | | | | |
 | PolicyDraft | `STORE#<storeId>` | `POLICY#<type>#<locale>#DRAFT` | | | | |
 | PolicyVersion | `STORE#<storeId>` | `POLICY#<type>#<locale>#VERSION#<publishedAt>` | | | | |
 
-A product and its variants share a PK, so one query reads them all. A store, its categories and its policies share one too.
+A product and its variants share a PK, so one query reads them all. Its contents have their own PK, so that query stays small. A store, its categories and its policies share one too.
 
 Changing the table's name or its PK/SK makes AWS **replace the table and lose its data**.
 
@@ -118,7 +122,8 @@ What a shopper sees as one item in the listing. It has no price of its own.
 | `categoryId`  |                                                                                |
 | `slug`        | Unique in the store                                                            |
 | `status`      | `draft`, `published` or `archived`. Shoppers see only `published`              |
-| `name`, `description` | Translated text                                                        |
+| `name`        | Translated text                                                                |
+| `description` | Translated text. The short introduction. The long one is the product content     |
 | `markets`     | Where it is sold                                                               |
 | `attributes`  | Values shared by every variant, such as `{ "gemstone": "natural-diamond" }`    |
 | `trade`       | `minOrderQty`, `leadTimeDays` and `customOptions`                              |
@@ -142,6 +147,18 @@ One version that can be bought, such as "platinum, size 6". Not one physical pie
 | `stock?`       | Pieces on the shelf. Required for `stock`, not allowed for `madeToOrder`  |
 | `weightGrams?` |                                                                           |
 | `media?`       | Only what is specific to this variant                                     |
+
+### ProductContentDraft and PublishedProductContent
+
+The long, formatted introduction of a product. Each language has its own draft, which admins edit, and its own published text, which shoppers see. Each record is added the first time it is needed. It is not a field of the product, because every list loads all products and this text can be large.
+
+| Field                  | Notes                                                                       |
+| ---------------------- | --------------------------------------------------------------------------- |
+| `productId`, `storeId` |                                                                             |
+| `language`             | `en` or `zh-CN`                                                             |
+| `content`              | The same format and limit as a policy's `content` below. Images are in the product's own folder, `stores/<storeId>/products/<productId>/` |
+
+The draft also has `publishedAt`: when that language was last published, or null. If it equals `updatedAt`, shoppers see the latest text. Unlike policies, publishing replaces the old text and keeps no versions. Shoppers can't see any of it yet, because there is no product page.
 
 ### PolicyDraft and PolicyVersion
 
@@ -171,6 +188,7 @@ A legal text, such as the privacy policy. Each language has its own text, becaus
   4. Otherwise, "price on request".
 - **Two admins can't overwrite each other.** A save is refused if the record's `updatedAt` has changed since the form was opened.
 - **Shoppers only see published policies.** Publishing saves the draft and adds a version in one step. Versions are never changed or deleted, so we can show what applied on any date.
+- **A product and its contents are saved together,** or not at all. Only languages that changed are written. Clearing a text saves an empty one, because the API never deletes records.
 - **A new product is saved together with its first variant,** or not at all.
 
 ## 6. Queries in use
@@ -182,6 +200,7 @@ A legal text, such as the privacy policy. Each language has its own text, becaus
 | A policy's draft               | Get by PK and SK                                                   |
 | A policy's latest version      | `PK = STORE#<storeId>`, SK starts with `POLICY#<type>#<locale>#VERSION#`, newest first, limit 1 |
 | A product and its variants     | `PK = PRODUCT#<productId>`                                         |
+| A product's content drafts     | `PK = PRODUCT#<productId>#CONTENT-DRAFT`                           |
 | Products in a category         | GSI1, `STORE#<storeId>#CAT#<categoryId>`                           |
 | All variants of a store        | GSI1, `STORE#<storeId>#VARIANT`                                    |
 | Whether a SKU is taken         | The same, with the SKU as GSI1SK                                   |
@@ -194,7 +213,7 @@ The storefront loads the whole catalogue with these, then filters, sorts and cou
 The seed script defines 333 records: 2 markets, 2 stores (`pets` is only planned), 5 categories, 50 products, 266 variants, 4 policy drafts and 4 policy versions. The policies are sample texts, not legal advice.
 
 - `pnpm seed:dev` adds what is missing. Existing records keep their edits.
-- `pnpm seed:dev --reset` deletes every record marked `demo`, including any edits made to them, then adds them again. Policy versions published by an admin are not marked `demo`, so they stay, and shoppers keep seeing the newest one.
+- `pnpm seed:dev --reset` deletes every record marked `demo`, including any edits made to them, then adds them again. Policy versions published by an admin are not marked `demo`, so they stay, and shoppers keep seeing the newest one. Product contents are not marked either, so they stay with their product.
 
 ## 8. Not built yet
 

@@ -1,12 +1,12 @@
 import {
   adminPolicySchema,
   policyIdSchema,
-  policyImageUploadInputSchema,
   policyInputSchema,
   policySaveInputSchema,
   policySchema,
 } from "@homie/shared/schemas/policy";
 import { mediaUploadSchema } from "@homie/shared/schemas/product";
+import { richTextImageUploadInputSchema } from "@homie/shared/schemas/rich-text";
 import { router } from "../../trpc/init.js";
 import { adminStoreProcedure, storeProcedure } from "../../trpc/store.js";
 import { createImageUpload, getAdminPolicy, getPolicy, savePolicy } from "./service.js";
@@ -28,7 +28,7 @@ export const policiesAdminRouter = router({
     .output(adminPolicySchema)
     .mutation(({ ctx, input }) => savePolicy(ctx.store, input)),
   createImageUpload: adminStoreProcedure
-    .input(policyImageUploadInputSchema)
+    .input(richTextImageUploadInputSchema)
     .output(mediaUploadSchema)
     .mutation(({ ctx, input }) => createImageUpload(ctx.store, input)),
 });

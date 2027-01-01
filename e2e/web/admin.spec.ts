@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { fakeCognito, signIn } from "./fake-cognito.js";
 
 const admin = { isAdmin: true };
+const emptyText = { type: "doc", content: [{ type: "paragraph" }] };
 
 let products: Awaited<ReturnType<typeof fakeCognito>>["products"];
 
@@ -122,6 +123,9 @@ test("edits a product and its pictures and videos", async ({ page }) => {
   const saved = await fakeSave(page, "update", { result: { data: renamed } });
   const form = await openEditPage(page, "Test Solitaire Ring");
   await form.getByLabel("Name", { exact: true }).fill("Renamed Ring");
+  const description = form.getByLabel("Short description", { exact: true });
+  await expect(description).toHaveValue("A test piece.");
+  await description.fill("A renamed piece.");
   await form.getByRole("combobox", { name: "Status" }).click();
   await page.getByRole("option", { name: "Draft" }).click();
 
@@ -161,6 +165,8 @@ test("edits a product and its pictures and videos", async ({ page }) => {
       updatedAt: "2026-12-01T00:00:00.000Z",
       name: "Renamed Ring",
       nameZh: "测试单钻戒指",
+      description: "A renamed piece.",
+      descriptionZh: "测试商品。",
       status: "draft",
       media: [
         { type: "video", path: "worn.mp4", isCover: false },
@@ -171,6 +177,10 @@ test("edits a product and its pictures and videos", async ({ page }) => {
           isCover: true,
         },
       ],
+      content: {
+        en: { text: emptyText, publish: false },
+        "zh-CN": { text: emptyText, publish: false },
+      },
     },
   ]);
   // Just saved, so it is now the first row. Loading the list again could bring back the old one.
@@ -204,6 +214,83 @@ test("replaces a file, and going back changes nothing", async ({ page }) => {
   await form.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL("/admin-portal/products");
   await expect(page.getByRole("row", { name: /Test Solitaire Ring/ })).toBeVisible();
+});
+
+test("edits a product's content in both languages, with images", async ({ page }) => {
+  const saved = await fakeSave(page, "update", { result: { data: products.solitaire } });
+  const path = "stores/jewellery/products/PRODUCT1/size-chart.svg";
+  await page.route("**/v1/trpc/admin.products.createContentImageUpload?*", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: [{ result: { data: { url: `https://product-media.example.com/${path}`, path } } }],
+    })
+  );
+  const form = await openEditPage(page, "Test Solitaire Ring");
+  const english = form.getByRole("textbox", { name: "English content" });
+  await english.click();
+  await page.keyboard.type("Made by hand");
+  await form
+    .getByRole("tabpanel", { name: "English" })
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: "size-chart.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'),
+    });
+  await expect(english.locator("img")).toHaveAttribute("src", new RegExp(path));
+
+  await form.getByRole("tab", { name: "Chinese" }).click();
+  await expect(english).toBeHidden();
+  await form.getByRole("textbox", { name: "Chinese content" }).click();
+  await page.keyboard.type("手工制作");
+  await form.getByRole("tab", { name: "English" }).click();
+  await expect(english).toContainText("Made by hand");
+
+  // Only the English text goes live.
+  await expect(form.getByRole("tab", { name: "English" })).toContainText("Unsaved changes");
+  await form.getByLabel("Publish the English content when I confirm").check();
+  await form.getByRole("button", { name: "Confirm" }).click();
+  await expect(page).toHaveURL("/admin-portal/products");
+  const { content } = saved[0] as {
+    content: Record<"en" | "zh-CN", { text: object; publish: boolean }>;
+  };
+  expect([content.en.publish, content["zh-CN"].publish]).toEqual([true, false]);
+  expect(JSON.stringify(content.en)).toContain("Made by hand");
+  expect(JSON.stringify(content.en)).toContain(path);
+  expect(JSON.stringify(content["zh-CN"])).toContain("手工制作");
+});
+
+test("shows which content is published, and can publish a saved draft", async ({ page }) => {
+  const saved = await fakeSave(page, "update", { result: { data: products.solitaire } });
+  const [first, second] = ["2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"];
+  const detail = {
+    product: products.solitaire,
+    description: "A test piece.",
+    descriptionZh: "",
+    content: {
+      en: { text: emptyText, updatedAt: first, publishedAt: first },
+      "zh-CN": { text: emptyText, updatedAt: second, publishedAt: first },
+    },
+  };
+  await page.route("**/v1/trpc/admin.products.get?*", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: [{ result: { data: detail } }],
+    })
+  );
+  const form = await openEditPage(page, "Test Solitaire Ring");
+  await expect(form.getByRole("tab", { name: "English" })).toContainText("Published");
+  await expect(form.getByLabel("Publish the English content when I confirm")).toBeDisabled();
+
+  const chinese = form.getByRole("tab", { name: "Chinese" });
+  await expect(chinese).toContainText("Draft not published");
+  await chinese.click();
+  await form.getByLabel("Publish the Chinese content when I confirm").check();
+  await form.getByRole("button", { name: "Confirm" }).click();
+  await expect(page).toHaveURL("/admin-portal/products");
+  expect(saved).toMatchObject([
+    { content: { en: { publish: false }, "zh-CN": { publish: true } } },
+  ]);
 });
 
 test("says so when someone else changed the product first", async ({ page }) => {
@@ -256,7 +343,7 @@ test("adds a product with its first variant", async ({ page }) => {
 
   await dialog.getByLabel("Name", { exact: true }).fill("Plain Band No. 1");
   await expect(dialog.getByLabel("Web address")).toHaveValue("plain-band-no-1");
-  await dialog.getByLabel("Description", { exact: true }).fill("A plain band.");
+  await dialog.getByLabel("Short description", { exact: true }).fill("A plain band.");
   await choose("Category", "Rings");
   await choose("Metal", "Platinum 950");
   await dialog.getByLabel("Total carats").fill("0.5");

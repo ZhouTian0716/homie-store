@@ -21,6 +21,8 @@ interface RichTextEditorProps {
   /** Lets the form wait: the text must not be saved halfway through an upload. */
   onUploadingChange: (uploading: boolean) => void;
   disabled: boolean;
+  /** Of the text area, in pixels. It grows with the text. */
+  minHeight?: number;
 }
 
 /** A text editor like Word, with images that can be picked, pasted or dropped in. */
@@ -31,6 +33,7 @@ export function RichTextEditor({
   uploadImage,
   onUploadingChange,
   disabled,
+  minHeight = 480,
 }: RichTextEditorProps) {
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -116,16 +119,17 @@ export function RichTextEditor({
             : "Could not upload the image. Please try again."}
         </Alert>
       )}
-      <RichTextBody sx={editorStyles}>
+      <RichTextBody sx={{ ...editorStyles, "& .ProseMirror": { ...textAreaStyles, minHeight } }}>
         <EditorContent editor={editor} />
       </RichTextBody>
     </Paper>
   );
 }
 
+const textAreaStyles = { p: { xs: 2, md: 4 }, outline: "none" };
+
 /** Only for editing: the placeholder, selections and resize handles. */
 const editorStyles = {
-  "& .ProseMirror": { minHeight: 480, p: { xs: 2, md: 4 }, outline: "none" },
   "& .ProseMirror > :first-of-type": { mt: 0 },
   "& p.is-editor-empty:first-of-type::before": {
     content: "attr(data-placeholder)",

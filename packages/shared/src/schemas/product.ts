@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { marketIdSchema, moneySchema, slugSchema, textSchema } from "./catalogue.js";
+import { richTextImageUploadInputSchema, richTextSchema } from "./rich-text.js";
 
 // Products and their variants: shared parts first, then the input and output of each API call.
 
@@ -154,6 +155,37 @@ export const adminProductSchema = z.object({
 export type AdminProduct = z.infer<typeof adminProductSchema>;
 export type AdminVariant = AdminProduct["variants"][number];
 
+// ---- admin.products.get
+
+/** One of these per language. English is what a missing translation falls back to. */
+const perLanguage = <T extends z.ZodType>(schema: T) => z.object({ en: schema, "zh-CN": schema });
+
+/**
+ * The long, formatted introduction of a product. `description` is the short one. Not part of the
+ * lists, because it can be large. Each language has its own draft and published text.
+ */
+export const adminProductContentSchema = perLanguage(
+  z.object({
+    /** The draft. Shoppers see it only once it is published. */
+    text: richTextSchema,
+    /** Null until it is first saved. */
+    updatedAt: z.iso.datetime().nullable(),
+    /** The same as `updatedAt` if the draft is what shoppers see. Null if never published. */
+    publishedAt: z.iso.datetime().nullable(),
+  })
+);
+export type AdminProductContent = z.infer<typeof adminProductContentSchema>;
+
+/** What the edit page needs. */
+export const adminProductDetailSchema = z.object({
+  product: adminProductSchema,
+  description: z.string(),
+  /** Empty if there is none. */
+  descriptionZh: z.string(),
+  content: adminProductContentSchema,
+});
+export type AdminProductDetail = z.infer<typeof adminProductDetailSchema>;
+
 // ---- admin.products.createVariant, updateVariant
 
 /** What an admin fills in for a variant. */
@@ -196,15 +228,16 @@ const productTextFields = {
   name: z.string().trim().min(1).max(200),
   /** Empty if there is none. */
   nameZh: z.string().trim().max(200),
+  /** The short introduction. The long one is the content. */
+  description: z.string().trim().min(1).max(2000),
+  /** Empty if there is none. */
+  descriptionZh: z.string().trim().max(2000),
 };
 
 /** A new product starts as a draft. Its pictures are added afterwards, once it has an ID. */
 export const productCreateInputSchema = z.object({
   ...productTextFields,
   slug: slugSchema.max(100),
-  description: z.string().trim().min(1).max(2000),
-  /** Empty if there is none. */
-  descriptionZh: z.string().trim().max(2000),
   categoryId: z.string().min(1),
   markets: marketIdSchema.array().min(1),
   /** The same for every variant. What differs goes in the variants' `optionValues` instead. */
@@ -216,6 +249,12 @@ export const productCreateInputSchema = z.object({
 });
 export type ProductCreateInput = z.infer<typeof productCreateInputSchema>;
 
+/** With `publish`, shoppers see the text at once. Without it, only the draft is saved. */
+const productContentInputSchema = perLanguage(
+  z.object({ text: richTextSchema, publish: z.boolean() })
+);
+export type ProductContentInput = z.infer<typeof productContentInputSchema>;
+
 export const productUpdateInputSchema = z.object({
   ...productTextFields,
   productId: z.string(),
@@ -223,6 +262,7 @@ export const productUpdateInputSchema = z.object({
   status: productStatusSchema,
   /** The whole list: anything left out is removed from the product. */
   media: mediaListSchema,
+  content: productContentInputSchema,
 });
 export type ProductUpdateInput = z.infer<typeof productUpdateInputSchema>;
 
@@ -261,3 +301,10 @@ export const mediaUploadSchema = z.object({
   /** Save this in the product's `media` after the upload. */
   path: z.string(),
 });
+
+// ---- admin.products.createContentImageUpload
+
+export const contentImageUploadInputSchema = richTextImageUploadInputSchema.safeExtend({
+  productId: z.string(),
+});
+export type ContentImageUploadInput = z.infer<typeof contentImageUploadInputSchema>;

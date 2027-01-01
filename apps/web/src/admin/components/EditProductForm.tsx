@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   productStatusSchema,
   productUpdateInputSchema,
-  type AdminProduct,
+  type AdminProductDetail,
 } from "@homie/shared/schemas/product";
 import { Box, Button, MenuItem, Stack, TextField } from "@mui/material";
 import { useMutation } from "@tanstack/react-query";
@@ -14,16 +14,21 @@ import { statusLabels } from "../labels";
 import { showSavedProduct } from "../adminProducts";
 import { useLeaveWarning } from "../useLeaveWarning";
 import { MediaEditor } from "./MediaEditor";
+import { ProductContentEditor } from "./ProductContentEditor";
 import { SaveError } from "./SaveError";
 
 interface EditProductFormProps {
-  product: AdminProduct;
+  detail: AdminProductDetail;
   onClose: () => void;
 }
 
 /** Edits a product, without its variants: those are edited in the Products table. */
-export function EditProductForm({ product, onClose }: EditProductFormProps) {
-  const [uploading, setUploading] = useState(false);
+export function EditProductForm({ detail, onClose }: EditProductFormProps) {
+  const { product, description, descriptionZh, content } = detail;
+  // A count, because pictures and both languages can upload at the same time.
+  const [uploads, setUploads] = useState(0);
+  const handleUploadingChange = (started: boolean) =>
+    setUploads((count) => count + (started ? 1 : -1));
   const { control, register, handleSubmit, formState } = useForm({
     resolver: zodResolver(productUpdateInputSchema),
     defaultValues: {
@@ -31,8 +36,14 @@ export function EditProductForm({ product, onClose }: EditProductFormProps) {
       updatedAt: product.updatedAt,
       name: product.name,
       nameZh: product.nameZh,
+      description,
+      descriptionZh,
       status: product.status,
       media: product.media ?? [],
+      content: {
+        en: { text: content.en.text, publish: false },
+        "zh-CN": { text: content["zh-CN"].text, publish: false },
+      },
     },
   });
   const { errors, isDirty } = formState;
@@ -67,6 +78,22 @@ export function EditProductForm({ product, onClose }: EditProductFormProps) {
           error={Boolean(errors.nameZh)}
           helperText={errors.nameZh && "Use up to 200 characters"}
         />
+        <TextField
+          {...register("description")}
+          label="Short description"
+          multiline
+          minRows={2}
+          error={Boolean(errors.description)}
+          helperText={errors.description && "Enter a description, up to 2000 characters"}
+        />
+        <TextField
+          {...register("descriptionZh")}
+          label="Chinese short description"
+          multiline
+          minRows={2}
+          error={Boolean(errors.descriptionZh)}
+          helperText={errors.descriptionZh && "Use up to 2000 characters"}
+        />
         <Controller
           control={control}
           name="status"
@@ -88,8 +115,23 @@ export function EditProductForm({ product, onClose }: EditProductFormProps) {
               productId={product.productId}
               media={field.value}
               onChange={field.onChange}
-              onUploadingChange={setUploading}
+              onUploadingChange={handleUploadingChange}
               errors={errors.media}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="content"
+          render={({ field }) => (
+            <ProductContentEditor
+              productId={product.productId}
+              saved={content}
+              value={field.value}
+              onChange={field.onChange}
+              onUploadingChange={handleUploadingChange}
+              errors={errors.content}
+              disabled={save.isPending}
             />
           )}
         />
@@ -123,7 +165,7 @@ export function EditProductForm({ product, onClose }: EditProductFormProps) {
         <Button
           type="submit"
           variant="contained"
-          disabled={save.isPending || uploading || !isDirty}
+          disabled={save.isPending || uploads > 0 || !isDirty}
         >
           Confirm
         </Button>

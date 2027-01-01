@@ -1,5 +1,7 @@
 import {
+  adminProductDetailSchema,
   adminProductSchema,
+  contentImageUploadInputSchema,
   mediaUploadInputSchema,
   mediaUploadSchema,
   productCreateInputSchema,
@@ -9,12 +11,15 @@ import {
   variantCreateInputSchema,
   variantUpdateInputSchema,
 } from "@homie/shared/schemas/product";
+import { z } from "zod";
 import { router } from "../../trpc/init.js";
 import { adminStoreProcedure, storeProcedure } from "../../trpc/store.js";
 import {
+  createContentImageUpload,
   createMediaUpload,
   createProduct,
   createVariant,
+  getAdminProduct,
   listAdminProducts,
   updateProduct,
   updateVariant,
@@ -32,6 +37,10 @@ export const productsAdminRouter = router({
   list: adminStoreProcedure
     .output(adminProductSchema.array())
     .query(({ ctx }) => listAdminProducts(ctx.store)),
+  get: adminStoreProcedure
+    .input(z.object({ productId: z.string() }))
+    .output(adminProductDetailSchema)
+    .query(({ ctx, input }) => getAdminProduct(ctx.store, input.productId)),
   create: adminStoreProcedure
     .input(productCreateInputSchema)
     .output(adminProductSchema)
@@ -52,4 +61,8 @@ export const productsAdminRouter = router({
     .input(mediaUploadInputSchema)
     .output(mediaUploadSchema)
     .mutation(({ ctx, input }) => createMediaUpload(ctx.store, input)),
+  createContentImageUpload: adminStoreProcedure
+    .input(contentImageUploadInputSchema)
+    .output(mediaUploadSchema)
+    .mutation(({ ctx, input }) => createContentImageUpload(ctx.store, input)),
 });

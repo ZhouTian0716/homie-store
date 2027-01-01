@@ -1,13 +1,18 @@
 import type {
   AdminProduct,
   Media,
+  AdminProductDetail,
+  ProductContentInput,
   ProductCreateInput,
   ProductUpdateInput,
   VariantInput,
 } from "@homie/shared/schemas/product";
+import { emptyRichText, type RichText } from "@homie/shared/schemas/rich-text";
 import { expect, test } from "@playwright/test";
 import { buildSeed } from "../seed/build.js";
 import { app } from "../src/app.js";
+import type { PublishedProductContent } from "../src/db/entities.js";
+import { getItem } from "../src/db/table.js";
 import { fakeTable, restoreTable } from "./fake-table.js";
 import { invoke } from "./invoke.js";
 import { createToken, trustTestTokens } from "./tokens.js";
@@ -20,13 +25,23 @@ const ring = seed
 const { productId, categoryId } = ring;
 const folder = `stores/jewellery/products/${productId}/`;
 const front: Media = { type: "image", path: `${folder}front.jpg`, isCover: true };
+const textOf = (text: string): RichText => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+});
 const update: ProductUpdateInput = {
   productId,
   updatedAt: ring.updatedAt,
   name: "New name",
   nameZh: "",
+  description: "New description",
+  descriptionZh: "新描述",
   status: "archived",
   media: [front, { type: "video", path: `${folder}worn.mp4`, isCover: false }],
+  content: {
+    en: { text: textOf("Made by hand"), publish: false },
+    "zh-CN": { text: emptyRichText, publish: false },
+  },
 };
 /** The ring comes in platinum and white gold, so yellow gold is free. */
 const variant: VariantInput = {
@@ -96,7 +111,8 @@ test.describe("product update", () => {
     const before = await load();
     const { data } = await call<AdminProduct>("update", update);
     const after = await load();
-    expect(after).toEqual({ ...before, ...update, updatedAt: after?.updatedAt });
+    const { name, nameZh, status, media } = update;
+    expect(after).toEqual({ ...before, name, nameZh, status, media, updatedAt: after?.updatedAt });
     expect(data).toEqual(after);
     expect(after?.updatedAt).not.toBe(before?.updatedAt);
   });
@@ -107,6 +123,76 @@ test.describe("product update", () => {
     expect(second.statusCode).toBe(409);
     expect(second.message).toContain("Someone else changed this product");
     expect((await load())?.name).toBe("New name");
+  });
+
+  test.describe("content", () => {
+    const open = async (id = productId, groups = ["admin"]) => {
+      const res = await invoke(app, "GET", "/v1/trpc/admin.products.get", {
+        query: `input=${encodeURIComponent(JSON.stringify({ productId: id }))}`,
+        headers: headers(groups),
+      });
+      const { result } = res.json as { result?: { data: AdminProductDetail } };
+      return { ...res, data: result?.data };
+    };
+    /** Saves over the latest version. */
+    const save = async (content: ProductContentInput) => {
+      const updatedAt = (await open()).data!.product.updatedAt;
+      await new Promise((resolve) => setTimeout(resolve, 2)); // so each save has its own time
+      return call<AdminProduct>("update", { ...update, updatedAt, content });
+    };
+    const published = async (language: string) => {
+      const item = await getItem({ PK: `PRODUCT#${productId}#CONTENT`, SK: language });
+      return (item as PublishedProductContent | undefined)?.content;
+    };
+    const none = { text: emptyRichText, updatedAt: null, publishedAt: null };
+    const unchanged = { text: emptyRichText, publish: false };
+
+    test("is saved per language, and only the edit page gets it", async () => {
+      expect((await open()).data?.content).toEqual({ en: none, "zh-CN": none });
+      const { data } = await save(update.content);
+      expect((await open()).data).toEqual({
+        product: data,
+        description: "New description",
+        descriptionZh: "新描述",
+        content: {
+          en: { text: textOf("Made by hand"), updatedAt: data?.updatedAt, publishedAt: null },
+          "zh-CN": none,
+        },
+      });
+      expect(await load()).not.toHaveProperty("content");
+      expect((await open("unknown")).statusCode).toBe(404);
+      expect((await open(productId, [])).statusCode).toBe(403);
+    });
+
+    test("a draft stays hidden until its language is published", async () => {
+      const [one, two] = [textOf("One"), textOf("Two")];
+      const zh = textOf("手工制作");
+      await save({ en: { text: one, publish: true }, "zh-CN": { text: zh, publish: false } });
+      expect(await published("en")).toBe(JSON.stringify(one));
+      expect(await published("zh-CN")).toBeUndefined();
+
+      const draft = { text: two, publish: false };
+      await save({ en: draft, "zh-CN": { text: zh, publish: false } });
+      expect(await published("en")).toBe(JSON.stringify(one));
+      const { en } = (await open()).data!.content;
+      expect(en.text).toEqual(two);
+      expect(en.publishedAt! < en.updatedAt!).toBe(true);
+
+      // Publishing without another change replaces the old text.
+      await save({ en: { ...draft, publish: true }, "zh-CN": { text: zh, publish: true } });
+      expect(await published("en")).toBe(JSON.stringify(two));
+      expect(await published("zh-CN")).toBe(JSON.stringify(zh));
+      const after = (await open()).data!.content;
+      expect(after.en.publishedAt).toBe(after.en.updatedAt);
+    });
+
+    test("is not saved or published if someone else changed the product first", async () => {
+      await save(update.content);
+      const late = { en: { text: textOf("Too late"), publish: true }, "zh-CN": unchanged };
+      expect((await call("update", { ...update, content: late })).statusCode).toBe(409);
+      expect((await open()).data?.content.en.text).toEqual(textOf("Made by hand"));
+      expect(await published("en")).toBeUndefined();
+    });
   });
 
   test("refuses files from outside the product's folder", async () => {
@@ -266,4 +352,19 @@ test.describe("product media upload", () => {
     expect((await upload("image/jpeg", 5_000_001)).statusCode).toBe(400);
     expect((await upload("video/mp4", 100_000_001)).statusCode).toBe(400);
   });
+});
+
+test("content images go in the product's folder, and can be SVG", async () => {
+  const input = { productId, contentType: "image/svg+xml", bytes: 1234 };
+  const { data } = await call<{ path: string }>("createContentImageUpload", input);
+  expect(data?.path).toMatch(new RegExp(`^${folder}[0-9a-f-]{36}\\.svg$`));
+  const content = {
+    ...update.content,
+    en: {
+      text: { type: "doc", content: [{ type: "image", attrs: { path: data?.path } }] },
+      publish: false,
+    },
+  };
+  expect((await call("update", { ...update, content })).statusCode).toBe(200);
+  expect((await call("createContentImageUpload", input, [])).statusCode).toBe(403);
 });
