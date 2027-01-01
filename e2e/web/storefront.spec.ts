@@ -130,7 +130,7 @@ async function fakeCatalogue(page: Page) {
     route.request().url().endsWith("front.jpg")
       ? route.fulfill({
           contentType: "image/svg+xml",
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="2000"/>',
         })
       : route.fulfill({ status: 403 })
   );
@@ -251,19 +251,75 @@ test.describe("product page", () => {
 
     const gallery = page.getByRole("region", { name: "Pictures and videos" });
     await expect(gallery.getByRole("img", { name: "Front view" })).toBeVisible();
-    await expect(gallery.getByText("2 / 3")).toBeVisible();
+    await expect(gallery.getByText("2 / 4")).toBeVisible();
     await gallery.getByRole("button", { name: "Next picture" }).click();
     await expect(gallery.getByLabel("Worn")).toBeVisible();
     await gallery.getByRole("button", { name: "Next picture" }).click();
+    await expect(gallery.getByRole("img", { name: "In platinum" })).toBeVisible();
+    await gallery.getByRole("button", { name: "Next picture" }).click();
     await expect(gallery.getByRole("img", { name: "Side view" })).toBeVisible();
     await gallery.getByRole("button", { name: "Previous picture" }).click();
-    await expect(gallery.getByText("3 / 3")).toBeVisible();
+    await expect(gallery.getByText("4 / 4")).toBeVisible();
     await gallery.getByRole("button", { name: "Show picture 2" }).click();
     await expect(gallery.getByRole("img", { name: "Front view" })).toBeVisible();
 
     await expect(page.getByText("Made by hand in Panyu")).toBeVisible();
     await page.getByRole("link", { name: "Rings", exact: true }).click();
     await expect(page).toHaveURL("/en-au/storefront?category=rings");
+  });
+
+  test("the large picture zooms in on hover", async ({ page }) => {
+    await fakeCatalogue(page);
+    await page.goto("/en-au/storefront/ring-1");
+    const gallery = page.getByRole("region", { name: "Pictures and videos" });
+    const zoomed = gallery.locator(".iiz__zoom-img--visible");
+    const frame = (await gallery.getByRole("img", { name: "Front view" }).boundingBox())!;
+    await page.mouse.move(frame.x + 100, frame.y + 100);
+    await expect(zoomed).toBeVisible();
+    expect((await zoomed.boundingBox())!.width).toBeCloseTo(frame.width * 2.5, -1);
+
+    // The arrows still work, and leaving the picture zooms out.
+    await gallery.getByRole("button", { name: "Previous picture" }).click();
+    await expect(gallery.getByRole("img", { name: "Side view" })).toBeVisible();
+    await expect(zoomed).toHaveCount(0);
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test("a tap zooms in full screen, and the close button goes back", async ({ page }) => {
+      await fakeCatalogue(page);
+      await page.goto("/en-au/storefront/ring-1");
+      const picture = page.getByRole("img", { name: "Front view" });
+      await expect(picture).toBeVisible();
+      const { x, y } = (await picture.boundingBox())!;
+      await page.touchscreen.tap(x + 150, y + 150);
+      const zoomed = page.locator(".iiz__zoom-portal .iiz__zoom-img--visible");
+      await expect(zoomed).toBeVisible();
+      expect((await zoomed.boundingBox())!.height).toBeGreaterThanOrEqual(844);
+      await page.getByRole("button", { name: "Zoom Out" }).tap();
+      await expect(zoomed).toHaveCount(0);
+      await expect(picture).toBeVisible();
+    });
+  });
+
+  test("choosing a variant shows its picture, but not the other way round", async ({ page }) => {
+    await fakeCatalogue(page);
+    await page.goto("/en-au/storefront/ring-1");
+    const gallery = page.getByRole("region", { name: "Pictures and videos" });
+    const position = gallery.getByRole("status");
+    const gold = page.getByRole("button", { name: "Gold", exact: true });
+    await expect(position).toHaveText("2 / 4"); // gold has no picture, so the product's cover
+
+    await gallery.getByRole("button", { name: "Show picture 4" }).click();
+    await expect(position).toHaveText("4 / 4 – Platinum · US 7");
+    await expect(gold).toHaveAttribute("aria-pressed", "true");
+
+    await gallery.getByRole("button", { name: "Show picture 1" }).click();
+    await page.getByRole("button", { name: "Platinum", exact: true }).click();
+    await expect(position).toHaveText("4 / 4 – Platinum · US 7");
+    await gold.click();
+    await expect(position).toHaveText("2 / 4");
   });
 
   test("the price follows the variant and quantity, up to what is in stock", async ({ page }) => {

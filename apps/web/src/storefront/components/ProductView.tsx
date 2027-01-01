@@ -3,6 +3,7 @@ import { Add } from "@mui/icons-material";
 import { Box, Button, Grid, Skeleton, Stack, Typography } from "@mui/material";
 import { lazy, Suspense, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { findStartIndex, listGalleryItems } from "../gallery";
 import { useSelection } from "../useSelection";
 import { useVariantText } from "../useVariantText";
 import { maxQuantity, pickVariant } from "../variants";
@@ -22,7 +23,9 @@ const RichTextContent = lazy(() =>
 export function ProductView({ product }: { product: ProductDetail }) {
   const { t } = useTranslation();
   const text = useVariantText(product.leadTimeDays);
-  const { variants, options, media } = product;
+  const { variants, options } = product;
+  const gallery = listGalleryItems(product);
+  const hasVariantMedia = variants.some(({ media }) => media.length > 0);
   const selection = useSelection(variants);
   const { lines, current: variant, addAnother } = selection;
   if (!variant) return null; // never happens: the API only sends products with variants
@@ -41,10 +44,11 @@ export function ProductView({ product }: { product: ProductDetail }) {
       <Grid container spacing={{ xs: 3, md: 6 }}>
         <Grid size={{ xs: 12, md: 6 }}>
           <Box sx={{ position: { md: "sticky" }, top: { md: 88 } }}>
-            {/* A variant's own pictures come first. The key goes back to the cover for each. */}
+            {/* The key makes the gallery jump to the picture of a newly chosen variant. */}
             <ProductGallery
-              key={variant.media.length > 0 ? variant.variantId : "shared"}
-              media={[...variant.media, ...media]}
+              key={hasVariantMedia ? variant.variantId : "shared"}
+              media={gallery}
+              startIndex={findStartIndex(gallery, variant)}
               productName={product.name}
             />
           </Box>

@@ -67,6 +67,18 @@ test("shows a product's variants, and finds products by SKU", async ({ page }) =
   await expect(page.getByRole("row", { name: /Test Cuff/ })).toContainText("On request");
 });
 
+test("copies a product's ID", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  const copy = page.getByRole("button", { name: "Copy ID of Test Cuff" });
+  await copy.hover();
+  await expect(page.getByRole("tooltip", { name: "Click to copy" })).toBeVisible();
+  await copy.click();
+  await expect(page.getByRole("tooltip", { name: "Copied to clipboard" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("product-2");
+});
+
 test("shows the cover picture of products that have one", async ({ page }) => {
   await page.goto("/admin-portal/products");
   await signIn(page, admin);
@@ -74,6 +86,20 @@ test("shows the cover picture of products that have one", async ({ page }) => {
   await expect(pictureOf(/Test Solitaire Ring/)).toHaveAttribute("src", /[^/]\/front\.jpg$/);
   await expect(pictureOf(/Test Cuff/)).toHaveCount(0); // no pictures or videos
   await expect(pictureOf(/Test Necklace/)).toHaveCount(0); // the cover is a video
+});
+
+test("shows the cover picture of variants that have one", async ({ page }) => {
+  await page.goto("/admin-portal/products");
+  await signIn(page, admin);
+  await page
+    .getByRole("row", { name: /Test Solitaire Ring/ })
+    .getByRole("button", { name: "Expand" })
+    .click();
+  const variants = page.getByRole("table", { name: "Variants of Test Solitaire Ring" });
+  const pictureOf = (name: RegExp) => variants.getByRole("row", { name }).locator("img");
+  await expect(pictureOf(/RNG-TEST-PT-6/)).toHaveAttribute("src", /[^/]\/size-6\.jpg$/);
+  await expect(variants.getByRole("row", { name: /RNG-TEST-PT-7/ })).toBeVisible();
+  await expect(pictureOf(/RNG-TEST-PT-7/)).toHaveCount(0);
 });
 
 test("rows can be selected once the select column is shown", async ({ page }) => {

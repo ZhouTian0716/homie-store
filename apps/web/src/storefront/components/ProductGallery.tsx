@@ -1,29 +1,38 @@
-import type { ShopperMedia } from "@homie/shared/schemas/product";
 import { ChevronLeft, ChevronRight, PlayCircleOutlined } from "@mui/icons-material";
 import { Box, ButtonBase, IconButton, Stack, Tooltip, Typography } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ProductImage } from "../../components/ProductImage";
 import { mediaUrl } from "../../lib/productMedia";
+import type { GalleryItem } from "../gallery";
+import { ZoomableImage } from "./ZoomableImage";
 
 interface ProductGalleryProps {
-  media: ShopperMedia[];
+  media: GalleryItem[];
+  /** What is shown first. Later changes are ignored: give the gallery a new key instead. */
+  startIndex: number;
   productName: string;
 }
 
 /** One picture or video in a large frame, with the others as small frames below. */
-export function ProductGallery({ media, productName }: ProductGalleryProps) {
+export function ProductGallery({ media, startIndex, productName }: ProductGalleryProps) {
   const { t } = useTranslation();
-  const [index, setIndex] = useState(() =>
-    Math.max(
-      0,
-      media.findIndex(({ isCover }) => isCover)
-    )
-  );
+  const [index, setIndex] = useState(startIndex);
+  const frames = useRef<HTMLDivElement>(null);
   const shown = media[index];
   const hasOthers = media.length > 1;
   /** After the last one comes the first one again. */
   const move = (step: number) => setIndex((index + step + media.length) % media.length);
+
+  // Scrolls only the row of small frames. scrollIntoView could also move the page.
+  useEffect(() => {
+    const row = frames.current;
+    const frame = row?.children[index];
+    if (!row || !frame) return;
+    const [outer, inner] = [row.getBoundingClientRect(), frame.getBoundingClientRect()];
+    row.scrollLeft += inner.left + inner.width / 2 - (outer.left + outer.width / 2);
+  }, [index]);
+
   const arrows = [
     { label: t("storefront.product.previous"), step: -1, side: "left", Icon: ChevronLeft },
     { label: t("storefront.product.next"), step: 1, side: "right", Icon: ChevronRight },
@@ -44,8 +53,14 @@ export function ProductGallery({ media, productName }: ProductGalleryProps) {
             aria-label={shown.description ?? productName}
             sx={{ display: "block", width: "100%", aspectRatio: "1", bgcolor: "common.black" }}
           />
+        ) : shown ? (
+          <ZoomableImage
+            key={shown.path}
+            path={shown.path}
+            alt={shown.description ?? productName}
+          />
         ) : (
-          <ProductImage path={shown?.path} alt={shown?.description ?? productName} />
+          <ProductImage path={undefined} alt={productName} />
         )}
         {hasOthers &&
           arrows.map(({ label, step, side, Icon }) => (
@@ -77,9 +92,10 @@ export function ProductGallery({ media, productName }: ProductGalleryProps) {
             sx={{ color: "text.secondary", textAlign: "center", my: 1 }}
           >
             {t("storefront.product.position", { number: index + 1, total: media.length })}
+            {shown?.caption && ` – ${shown.caption}`}
           </Typography>
           {/* The padding leaves room for the outline of the chosen frame. */}
-          <Stack direction="row" spacing={1} sx={{ overflowX: "auto", p: 0.5 }}>
+          <Stack ref={frames} direction="row" spacing={1} sx={{ overflowX: "auto", p: 0.5 }}>
             {media.map((item, position) => (
               <ButtonBase
                 key={item.path}

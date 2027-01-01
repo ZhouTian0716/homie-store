@@ -426,6 +426,9 @@ importers:
       react-i18next:
         specifier: ^18.0.4
         version: 18.0.4(@types/react@18.3.33)(i18next@27.2.16(typescript@6.0.3))(react@18.3.1)(typescript@6.0.3)
+      react-inner-image-zoom:
+        specifier: ^4.0.2
+        version: 4.0.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react-redux:
         specifier: ^9.3.3
         version: 9.3.3(@types/react@18.3.33)(react@18.3.1)(redux@5.0.1)
@@ -2882,6 +2885,12 @@ packages:
         optional: true
       typescript:
         optional: true
+
+  react-inner-image-zoom@4.0.2:
+    resolution: {integrity: sha512-2Tar/8dxJkFSngg5dGQnk2XxNIQuRzmDun0z8Xj4/Tr0eqb3r+iZQq4QnR3vY1NNIVJbVESLwFvt1Q3/Gym+7Q==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
 
   react-is@16.13.1:
     resolution: {integrity: sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ==}
@@ -5642,6 +5651,11 @@ snapshots:
     optionalDependencies:
       '@types/react': 18.3.33
       typescript: 6.0.3
+
+  react-inner-image-zoom@4.0.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
+    dependencies:
+      react: 18.3.1
+      react-dom: 18.3.1(react@18.3.1)
 
   react-is@16.13.1: {}
 

@@ -16,10 +16,10 @@ export const toIso = (value?: ConfigType) => dayjs(value).toISOString();
 // Lambda. Before showing dates from the API (such as in emails), add a time zone option.
 
 /** For example "26 Dec 2026". */
-export const formatDate = (value: ConfigType) => dayjs(value).format("D MMM YYYY");
+export const formatDate = (value: ConfigType) => dayjs(value).format("DD/MM/YY");
 
 /** For example "26 Dec 2026, 1:22 am". */
-export const formatDateTime = (value: ConfigType) => dayjs(value).format("D MMM YYYY, h:mm a");
+export const formatDateTime = (value: ConfigType) => dayjs(value).format("DD/MM/YY, hh:mm a");
 
 /** How much `formatLongDate` shows. Each follows the language's own order and style. */
 export enum LongDateFormat {

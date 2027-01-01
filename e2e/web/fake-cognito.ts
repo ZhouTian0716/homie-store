@@ -150,6 +150,8 @@ export async function fakeCognito(page: Page, user: FakeUser = {}) {
       fulfilment: "stock",
       stock: Number(size),
       weightGrams: 4.2,
+      // Only one variant has its own picture.
+      media: size === "6" ? [{ type: "image" as const, path: "size-6.jpg", isCover: true }] : [],
       updatedAt: "2026-12-01T00:00:00.000Z",
     })),
     createdAt: "2026-12-01T00:00:00.000Z",

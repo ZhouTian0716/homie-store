@@ -1,13 +1,13 @@
 import type { MarketId } from "@homie/shared/schemas/catalogue";
 import type { AdminProduct } from "@homie/shared/schemas/product";
 import { formatDate, formatDateTime } from "@homie/shared/dates";
-import BrokenImageOutlined from "@mui/icons-material/BrokenImageOutlined";
-import { Avatar, Chip, Stack, Typography } from "@mui/material";
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import { Chip, Stack, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { MaterialReactTable, type MRT_ColumnDef } from "material-react-table";
-import { mediaUrl } from "../../lib/productMedia";
 import { CreateProductForm } from "../components/CreateProductForm";
 import { EditLink } from "../components/TableButtons";
+import { thumbnailColumn } from "../components/thumbnailColumn";
 import { VariantTable } from "../components/VariantTable";
 import { productsPath } from "../adminNav";
 import { formatMoney } from "../formatMoney";
@@ -51,23 +51,21 @@ function priceColumn(marketId: MarketId, header: string): MRT_ColumnDef<AdminPro
 // say. That is why every accessorFn here uses `?.`.
 const columns: MRT_ColumnDef<AdminProduct>[] = [
   {
-    id: "thumbnail",
-    header: "Thumbnail",
-    size: 80,
-    columnDefType: "display", // no sorting, filtering or search
-    // Blank without a cover, or if the cover is a video.
-    Cell: ({ row: { original } }) => {
-      const cover = original.media?.find(({ isCover }) => isCover);
-      if (cover?.type !== "image") return null;
-      return (
-        // The name is in the next column, so screen readers can skip the picture.
-        <Avatar variant="rounded" src={mediaUrl(cover.path)} alt="" sx={{ width: 32, height: 32 }}>
-          {/* Shown if the picture fails to load. */}
-          <BrokenImageOutlined fontSize="small" />
-        </Avatar>
-      );
-    },
+    accessorKey: "productId",
+    header: "ID",
+    size: 50,
+    // An icon instead of the long ID. Clicking it copies the ID.
+    enableClickToCopy: true,
+    muiTableHeadCellProps: { align: "center" },
+    muiTableBodyCellProps: { align: "center" },
+    Cell: () => <InfoOutlined sx={{ fontSize: 16 }} />,
+    enableSorting: false,
+    enableColumnFilter: false,
+    enableColumnActions: false,
+    enableResizing: false,
+    enableGlobalFilter: false, // search is fuzzy, so it would find random letters in the IDs
   },
+  thumbnailColumn(),
   { accessorKey: "name", header: "Name", size: 270 },
   { accessorKey: "category", header: "Category", size: 120, filterVariant: "multi-select" },
   {
@@ -98,6 +96,7 @@ const columns: MRT_ColumnDef<AdminProduct>[] = [
     id: "status",
     header: "Status",
     size: 110,
+    enableSorting: false,
     accessorFn: ({ status }) => statusLabels[status],
     filterVariant: "select",
     Cell: ({ row: { original } }) => (
@@ -122,7 +121,7 @@ const columns: MRT_ColumnDef<AdminProduct>[] = [
     header: "Created",
     size: 120,
     enableColumnFilter: false,
-    Cell: ({ row }) => formatDate(row.original.createdAt),
+    Cell: ({ row }) => formatDateTime(row.original.createdAt),
   },
   {
     id: "updatedAt",

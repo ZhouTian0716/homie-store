@@ -12,6 +12,7 @@ import { formatMoney } from "../formatMoney";
 import { fulfilmentLabels } from "../labels";
 import { searchFieldProps } from "../useAdminTable";
 import { CreateButton, EditButton } from "./TableButtons";
+import { thumbnailColumn } from "./thumbnailColumn";
 import { VariantForm } from "./VariantForm";
 
 const sourceLabels = { manual: "set by hand", base: "base price", converted: "converted" };
@@ -52,6 +53,7 @@ function priceColumn(marketId: MarketId): MRT_ColumnDef<AdminVariant> {
 }
 
 const createColumns = (markets: MarketId[]): MRT_ColumnDef<AdminVariant>[] => [
+  thumbnailColumn(),
   { accessorKey: "sku", header: "SKU", size: 180 },
   { accessorKey: "options", header: "Options", size: 180 },
   ...markets.map(priceColumn),
